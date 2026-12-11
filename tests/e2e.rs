@@ -749,6 +749,26 @@ fn capture_shots() {
         tab.find_element("#dlgname").unwrap().click().unwrap();
         tab.type_str("chorus").unwrap();
         shot(&tab, "add-section.png");
+        // the built-in pack in the library
+        let tab = open(&b, &s, "#break:3");
+        tab.find_element("#tab-samples").unwrap().click().unwrap();
+        js(&tab, "[...document.querySelectorAll('#items .item')].find(i => i.textContent.startsWith('piano')).click()");
+        wait(
+            &tab,
+            "!!document.querySelector('#items .more')",
+            "the piano opened",
+        );
+        shot(&tab, "pack-instruments.png");
+        tab.find_element("#tab-vocals").unwrap().click().unwrap();
+        tab.find_element("#search").unwrap().click().unwrap();
+        tab.type_str("apollo").unwrap();
+        js(&tab, "document.querySelectorAll('#items .item')[1].click()");
+        wait(
+            &tab,
+            "!!document.querySelector('#items .more input')",
+            "the seconds inputs",
+        );
+        shot(&tab, "pack-speeches.png");
     }
 }
 

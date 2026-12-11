@@ -628,7 +628,7 @@ function drawLibrary() {
       for (const w of it.words) dens[Math.min(n - 1, Math.floor((w.start / dur) * n))]++;
       const top = Math.max(...dens, 1);
       dens.forEach((d) => bars.append(el("i", { style: `height:${3 + (d / top) * 19}px` })));
-      head.append(bars);
+      if (it.words.length) head.append(bars);
       if (it.words.length) { const s = el("div", { class: "q" }); s.innerHTML = snippet(it, q); head.append(s); }
     } else if (S.tab === "midi") {
       head.append(el("div", { class: "t m" }), el("div", { class: "m", text: `${it.file} · ${it.bars} bars · ${it.tracks.length} track${it.tracks.length === 1 ? "" : "s"}` }));
