@@ -31,6 +31,7 @@ pub fn start_with(song: Song) -> Server {
     let app = Arc::new(App::new(
         song,
         dir.join("library"),
+        musicgen::pack::default_dir(),
         Some(dir.join("song.json")),
     ));
     let l = TcpListener::bind("127.0.0.1:0").unwrap();

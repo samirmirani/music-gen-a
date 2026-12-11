@@ -751,3 +751,83 @@ fn capture_shots() {
         shot(&tab, "add-section.png");
     }
 }
+
+#[test]
+fn the_built_in_pack_gives_instruments_one_shots_and_speeches() {
+    let Some(b) = browser(1440, 900) else { return };
+    let s = start();
+    let tab = open(&b, &s, "#drop:2");
+    // instruments and one-shot sets in the Samples tab
+    tab.find_element("#tab-samples").unwrap().click().unwrap();
+    let (_, lib) = json(s.addr, "GET", "/api/library", None);
+    let n = lib["instruments"].as_array().unwrap().len() + lib["samples"].as_array().unwrap().len();
+    assert_eq!(lib["instruments"].as_array().unwrap().len(), 11);
+    assert!(lib["samples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|x| x["name"] == "riser"));
+    wait(
+        &tab,
+        &format!("document.getElementById('libcount').textContent === '{n} sounds'"),
+        "every instrument and sample set",
+    );
+    js(&tab, "[...document.querySelectorAll('#items .item')].find(i => i.textContent.startsWith('piano')).click()");
+    wait(
+        &tab,
+        "document.querySelector('#items .more .note').textContent.includes('A0 to C8')",
+        "the piano's range",
+    );
+    js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'insert as a part').click()");
+    wait(
+        &tab,
+        "document.getElementById('code').value.includes('note \"c4 e4 g4 c5\" # s \"piano\"')",
+        "the piano line",
+    );
+    ctrl_enter(&tab);
+    wait(
+        &tab,
+        "document.getElementById('out').textContent.includes('ok drop')",
+        "ok",
+    );
+    assert!(!js(&tab, "document.getElementById('out').textContent")
+        .as_str()
+        .unwrap()
+        .contains("no sound called"));
+    // a speech with no transcript, picked by seconds
+    tab.find_element("#tab-vocals").unwrap().click().unwrap();
+    tab.find_element("#search").unwrap().click().unwrap();
+    tab.type_str("infamy").unwrap();
+    wait(
+        &tab,
+        "document.querySelectorAll('#items .item').length === 1",
+        "the FDR speech",
+    );
+    assert!(js(
+        &tab,
+        "document.querySelector('#items .item .t').textContent"
+    )
+    .as_str()
+    .unwrap()
+    .contains("Day of Infamy"));
+    tab.find_element("#items .item").unwrap().click().unwrap();
+    js(&tab, "(() => { const [a, b] = document.querySelectorAll('#items .more input'); a.value = '20'; b.value = '22.5'; return true; })()");
+    js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'insert as a part').click()");
+    wait(&tab, "document.getElementById('code').value.includes('vox \"fdr_day_of_infamy_speech_1941:20-22.5\"')", "the vox line");
+    ctrl_enter(&tab);
+    wait(
+        &tab,
+        "document.getElementById('insp').textContent.includes('picked by seconds')",
+        "the inspector on the speech part",
+    );
+    assert!(server_code(&s, "drop").contains("fdr_day_of_infamy_speech_1941:20-22.5"));
+    // a range past the end is refused in place
+    js(&tab, "(() => { const [a, b] = document.querySelectorAll('#items .more input'); a.value = '5'; b.value = '4'; return true; })()");
+    js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'listen').click()");
+    wait(
+        &tab,
+        "document.getElementById('out').textContent.includes('seconds must run forward')",
+        "the refusal",
+    );
+    no_errors(&tab);
+}

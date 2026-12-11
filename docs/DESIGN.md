@@ -44,7 +44,8 @@ logic, moving it to Leptos is a contained change: the API stays the same.
 | `render` | events to stereo audio: voices, sends, delay, reverb, loops |
 | `midi` | MIDI files to notes; bars to phrases |
 | `library` | your MIDI, recordings with transcripts, and samples |
-| `audio` | WAV/FLAC in, WAV out |
+| `audio` | WAV/FLAC/Ogg Opus in, WAV out |
+| `pack` | the built-in sound pack: its catalog, instrument key maps, one-shots, speeches |
 | `song` | sections, tempo, key; validation |
 | `http`, `app` | the server, the console's API |
 | `mcp` | the MCP endpoint for agents |

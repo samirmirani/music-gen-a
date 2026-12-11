@@ -52,7 +52,39 @@ pub fn decode(bytes: &[u8], ext: &str) -> Result<Vec<f32>, String> {
             }
             (info.sample_rate, info.channels as usize, data)
         }
-        other => return Err(format!("can't read .{other} audio (WAV and FLAC only)")),
+        "ogg" | "opus" => {
+            use opus_pure::{OggOpusReader, Trim, MAX_PACKET_SAMPLES};
+            let mut r =
+                OggOpusReader::new(Cursor::new(bytes)).map_err(|e| format!("bad Ogg Opus: {e}"))?;
+            let head = r.head().clone();
+            let ch = head.channel_count as usize;
+            if ch == 0 {
+                return Err("bad Ogg Opus header".into());
+            }
+            let mut dec = head
+                .decoder(48_000)
+                .map_err(|e| format!("bad Ogg Opus: {e}"))?;
+            let mut trim =
+                Trim::new(&head, 48_000, ch).map_err(|e| format!("bad Ogg Opus: {e}"))?;
+            let mut block = vec![0.0f32; MAX_PACKET_SAMPLES * ch];
+            let mut data = Vec::new();
+            for packet in r.packets() {
+                let packet = packet.map_err(|e| format!("bad Ogg Opus: {e}"))?;
+                let n = dec
+                    .decode(&packet.data, MAX_PACKET_SAMPLES, &mut block)
+                    .map_err(|e| format!("bad Ogg Opus: {e}"))?;
+                data.extend_from_slice(trim.keep(&packet, &block[..n * ch]));
+                if data.len() > MAX_FRAMES * 8 {
+                    return Err("audio longer than an hour".into());
+                }
+            }
+            (48_000, ch, data)
+        }
+        other => {
+            return Err(format!(
+                "can't read .{other} audio (WAV, FLAC and Ogg Opus only)"
+            ))
+        }
     };
     let mono: Vec<f32> = data
         .chunks(channels)
@@ -178,5 +210,26 @@ mod tests {
         assert!(resample(&[], 22050, 44100).is_empty());
         assert_eq!(resample(&[1.0], 44100, 44100), vec![1.0]);
         assert_eq!(resample(&[1.0, 1.0], 44100, 22050), vec![1.0]);
+    }
+}
+
+#[cfg(test)]
+mod opus_tests {
+    use super::*;
+
+    #[test]
+    fn decodes_the_pack_piano_opus_to_44100() {
+        let dir = crate::pack::default_dir().expect("assets/pack");
+        let f = dir.join("instruments/grand_piano_steinway_b/jhpiano_nosus_close_as0_vl2_rr1.ogg");
+        let x = decode(&std::fs::read(&f).unwrap(), "ogg").unwrap();
+        assert!(x.len() > SR as usize, "{}", x.len());
+        assert!(x.iter().all(|v| v.is_finite()));
+        assert!(x.iter().any(|v| v.abs() > 0.01));
+        // truncated or junk Opus is an error, not a panic
+        let bytes = std::fs::read(&f).unwrap();
+        for cut in [0, 10, 100, bytes.len() / 2] {
+            let _ = decode(&bytes[..cut], "ogg");
+        }
+        assert!(decode(b"OggS junk", "opus").is_err());
     }
 }

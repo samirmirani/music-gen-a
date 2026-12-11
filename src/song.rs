@@ -120,6 +120,7 @@ d1 $ s "bd*4" # gain 1.1
 d3 $ s "hh*8" # gain "0.9 0.6"
 d4 $ note "a2*8" # s "bass" # lpf (range 300 3000 saw)
 d6 $ s "sn*4 sn*8" # gain (range 0.4 1 saw)
+d9 $ s "riser/4" # gain 0.7
 "#,
                 ),
                 s(
@@ -139,9 +140,9 @@ d7 $ every 4 (fast 2) $ s "rim(3,8)"
                     "break",
                     8,
                     r#"
--- BREAK: pads and space
-d5 $ note "<a3 f3 c4 g3>" # s "supersaw" # lpf 1200 # verb 0.6 # legato 1
-d8 $ note "a5 ~ e5 ~ c5 ~ e5 ~" # s "pluck" # delay 0.4 # verb 0.3
+-- BREAK: sampled pad and piano from the built-in pack
+d5 $ note "<a3 f3 c4 g3>" # s "pad" # verb 0.5 # legato 1
+d8 $ note "a4 ~ e5 ~ c5 ~ e5 ~" # s "piano" # delay 0.3 # verb 0.3
 "#,
                 ),
                 s(

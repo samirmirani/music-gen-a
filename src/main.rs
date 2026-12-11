@@ -20,6 +20,7 @@ struct Opts {
     port: String,
     host: String,
     library: PathBuf,
+    pack: Option<PathBuf>,
     song: PathBuf,
     rest: Vec<String>,
 }
@@ -30,6 +31,7 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
         port: std::env::var("PORT").unwrap_or_else(|_| "8080".into()),
         host: std::env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into()),
         library: "library".into(),
+        pack: musicgen::pack::default_dir(),
         song: "song.json".into(),
         rest: vec![],
     };
@@ -41,6 +43,8 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
             "--port" => o.port = val("--port")?,
             "--host" => o.host = val("--host")?,
             "--library" => o.library = val("--library")?.into(),
+            "--pack" => o.pack = Some(val("--pack")?.into()),
+            "--no-pack" => o.pack = None,
             "--song" => o.song = val("--song")?.into(),
             "-h" | "--help" => o.cmd = "help".into(),
             s if first && !s.starts_with('-') => o.cmd = s.into(),
@@ -67,6 +71,7 @@ fn load_song(p: &Path) -> Result<Song, String> {
 const HELP: &str = "MUSIC·GEN: a live-coded EDM generator
 
   app [serve] [--port 8080] [--host 127.0.0.1] [--library library] [--song song.json]
+            [--pack assets/pack | --no-pack]
         open http://localhost:8080; the MCP endpoint is http://localhost:8080/mcp
   app render [--library DIR] [--song FILE] out.wav
   app demo-library DIR      write demo MIDI, a test voice and a sample into DIR
@@ -95,7 +100,7 @@ fn main() {
         "render" => (|| {
             let out = o.rest.first().ok_or("render needs an output .wav path")?;
             let song = load_song(&o.song)?;
-            let lib = Library::load(&o.library);
+            let lib = Library::load_with_pack(&o.library, o.pack.as_deref());
             let x = render::render_song(&song, &lib);
             std::fs::write(out, wav_bytes(&x, SR)).map_err(|e| e.to_string())?;
             println!("wrote {out} ({:.1} s)", x.len() as f64 / 2.0 / SR as f64);
@@ -103,7 +108,12 @@ fn main() {
         })(),
         "serve" => (|| {
             let song = load_song(&o.song)?;
-            let app = Arc::new(App::new(song, o.library.clone(), Some(o.song.clone())));
+            let app = Arc::new(App::new(
+                song,
+                o.library.clone(),
+                o.pack.clone(),
+                Some(o.song.clone()),
+            ));
             let addr = format!("{}:{}", o.host, o.port);
             let listener = std::net::TcpListener::bind(&addr)
                 .map_err(|e| format!("can't listen on {addr}: {e}"))?;

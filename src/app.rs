@@ -24,6 +24,8 @@ pub struct App {
     pub version: Mutex<u64>,
     pub lib: RwLock<Arc<Library>>,
     pub lib_dir: PathBuf,
+    /// The built-in sound pack, read along with your library.
+    pub pack_dir: Option<PathBuf>,
     pub song_path: Option<PathBuf>,
     pub log: Mutex<VecDeque<Value>>,
     pub agent_seen: Mutex<Option<(Instant, String)>>,
@@ -34,13 +36,19 @@ const JS: &str = include_str!("../ui/app.js");
 const CSS: &str = include_str!("../ui/app.css");
 
 impl App {
-    pub fn new(song: Song, lib_dir: PathBuf, song_path: Option<PathBuf>) -> App {
-        let lib = Library::load(&lib_dir);
+    pub fn new(
+        song: Song,
+        lib_dir: PathBuf,
+        pack_dir: Option<PathBuf>,
+        song_path: Option<PathBuf>,
+    ) -> App {
+        let lib = Library::load_with_pack(&lib_dir, pack_dir.as_deref());
         App {
             song: Mutex::new(song),
             version: Mutex::new(1),
             lib: RwLock::new(Arc::new(lib)),
             lib_dir,
+            pack_dir,
             song_path,
             log: Mutex::new(VecDeque::new()),
             agent_seen: Mutex::new(None),
@@ -180,7 +188,7 @@ impl App {
                 &serde_json::to_value(&*self.lib()).unwrap_or(Value::Null),
             ),
             ("POST", "/api/library/reload") => {
-                let lib = Library::load(&self.lib_dir);
+                let lib = Library::load_with_pack(&self.lib_dir, self.pack_dir.as_deref());
                 *self.lib.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(lib);
                 Response::json(
                     200,

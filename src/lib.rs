@@ -11,6 +11,7 @@ pub mod library;
 pub mod mcp;
 pub mod midi;
 pub mod mini;
+pub mod pack;
 pub mod pattern;
 pub mod render;
 pub mod song;

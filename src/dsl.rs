@@ -780,6 +780,12 @@ pub fn builtins() -> Vec<Builtin> {
             "legato 0.5: note length relative to its step"
         ),
         b!(
+            "velocity",
+            1,
+            BK::Param("velocity"),
+            "velocity 100: how hard a sampled note is played, 1 to 127 (picks the piano's layer)"
+        ),
+        b!(
             "octave",
             1,
             BK::Param("octave"),
@@ -1443,6 +1449,7 @@ fn looped_notes(notes: Vec<PhraseNote>, bars: u32) -> CtrlPat {
                                 "gain".to_string(),
                                 Val::N(0.4 + 0.6 * n.velocity as f64 / 127.0),
                             ),
+                            ("velocity".to_string(), Val::N(n.velocity as f64)),
                         ]),
                     });
                 }

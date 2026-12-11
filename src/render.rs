@@ -22,7 +22,10 @@ fn text<'a>(c: &'a Ctrl, k: &str) -> Option<&'a str> {
 
 /// True if `s "name"` will make a sound.
 pub fn is_known_sound(name: &str, lib: &Library) -> bool {
-    synth::DRUMS.contains(&name) || synth::SYNTHS.contains(&name) || lib.has_sample(name)
+    synth::DRUMS.contains(&name)
+        || synth::SYNTHS.contains(&name)
+        || lib.has_sample(name)
+        || lib.instrument(name).is_some()
 }
 
 /// Sound names used in the first cycles of these parts that nothing plays.
@@ -69,6 +72,10 @@ fn voice(c: &Ctrl, dur: f64, lib: &Library, seed: u64) -> Option<Vec<f32>> {
         let sample = s.and_then(|s| lib.sample(s, n.max(0.0) as usize));
         if let Some(smp) = sample {
             synth::play_at(&smp, speed, max_len)
+        } else if let Some(inst) = s.and_then(|s| lib.instrument(s)) {
+            let note =
+                num(c, "note").unwrap_or(60.0) + if c.contains_key("note") { 0.0 } else { n };
+            sampled(inst, c, note, hold, speed, lib)?
         } else if let Some(d) = s.and_then(|s| synth::drum(s, n.max(0.0) as u32, SR, seed)) {
             if speed != 1.0 {
                 synth::play_at(&d, speed, max_len)
@@ -328,5 +335,117 @@ mod tests {
         let one = render_section(&song, 2, &Library::default(), 8);
         assert_eq!(one.len(), 2 * SR as usize);
         assert!(render_section(&song, 99, &Library::default(), 8).is_empty());
+    }
+}
+
+/// A note on a sampled instrument: every region for the note and velocity
+/// plays (they are layers), repitched from its key centre, shaped by its
+/// envelope; one-shots play out whole, other notes are held then released.
+fn sampled(
+    inst: &crate::pack::Instrument,
+    c: &Ctrl,
+    note: f64,
+    hold: f64,
+    speed: f64,
+    lib: &Library,
+) -> Option<Vec<f32>> {
+    let n = inst.fold(note);
+    let vel = num(c, "velocity").unwrap_or(100.0).clamp(1.0, 127.0) as u8;
+    let mut out: Vec<f32> = Vec::new();
+    for r in inst.regions_for(n, vel) {
+        let audio = lib.pack_audio(&r.sample)?;
+        let start =
+            ((r.offset_samples.unwrap_or(0.0) / r.sample_rate.max(1.0)) * SR as f64) as usize;
+        let src = audio.get(start.min(audio.len())..).unwrap_or(&[]);
+        let semis = if r.pitch_keytrack == Some(0.0) {
+            0.0
+        } else {
+            n - r.pitch_keycenter + r.tune_cents.unwrap_or(0.0) / 100.0
+        };
+        let rate = 2f64.powf(semis / 12.0) * speed;
+        let one_shot = r.loop_mode.as_deref() == Some("one_shot");
+        let release = num(c, "release")
+            .unwrap_or(r.amp_env.release)
+            .clamp(0.005, 10.0);
+        let max = if one_shot {
+            (SR as f64 * 30.0) as usize
+        } else {
+            ((hold + release) * SR as f64) as usize
+        };
+        let mut x = synth::play_at(src, rate, max);
+        let att = (r.amp_env.attack.clamp(0.0, 10.0) * SR as f64) as usize;
+        for (i, s) in x.iter_mut().enumerate().take(att) {
+            *s *= i as f32 / att as f32;
+        }
+        if !one_shot {
+            let h = (hold * SR as f64) as usize;
+            let rl = (release * SR as f64).max(1.0);
+            for (i, s) in x.iter_mut().enumerate().skip(h) {
+                *s *= (1.0 - (i - h) as f64 / rl).max(0.0) as f32;
+            }
+        }
+        let g = 10f64.powf(r.gain_db.clamp(-60.0, 24.0) / 20.0) as f32;
+        if out.len() < x.len() {
+            out.resize(x.len(), 0.0);
+        }
+        for (o, v) in out.iter_mut().zip(&x) {
+            *o += v * g;
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+#[cfg(test)]
+mod pack_render_tests {
+    use super::*;
+    use crate::dsl::eval_expr_at;
+
+    fn lib() -> Library {
+        Library::load_with_pack(
+            std::path::Path::new("/nonexistent"),
+            crate::pack::default_dir().as_deref(),
+        )
+    }
+
+    #[test]
+    fn every_pack_instrument_sounds_across_its_range() {
+        let lib = lib();
+        assert_eq!(lib.instruments.len(), 11);
+        for inst in &lib.instruments {
+            let (lo, hi) = inst.key_range;
+            for k in [lo, (lo + hi) / 2, hi, 0, 127] {
+                let src = format!("note \"{}\" # s \"{}\"", k as i32 - 60, inst.name);
+                let p = eval_expr_at(&src, &lib).unwrap();
+                let x = render_parts(&[p], 1, 1.0, &lib, false);
+                assert!(x.iter().all(|v| v.is_finite() && v.abs() <= 1.0), "{src}");
+                let peak = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+                // the drum kit has gaps in its key map; everything else sounds everywhere
+                if inst.name != "drum_kit_gm" {
+                    assert!(peak > 0.01, "{src} is silent");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pack_one_shots_and_speeches_play() {
+        let lib = lib();
+        for src in [
+            "s \"kick:0 snare clap:2 riser\"",
+            "s \"kick:26 kick:27 impact\"",
+            "vox \"fdr_day_of_infamy_speech_1941:20-22\"",
+        ] {
+            let p = eval_expr_at(src, &lib).unwrap_or_else(|e| panic!("{src}: {e:?}"));
+            let x = render_parts(&[p], 1, 2.0, &lib, false);
+            assert!(x.iter().any(|v| v.abs() > 0.01), "{src} is silent");
+            assert!(x.iter().all(|v| v.is_finite()), "{src}");
+        }
+        assert!(
+            unknown_sounds(
+                &[eval_expr_at("s \"piano kick zzz\"", &lib).unwrap()],
+                1,
+                &lib
+            ) == vec!["zzz".to_string()]
+        );
     }
 }

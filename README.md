@@ -63,9 +63,36 @@ library/
   samples/bd/01.wav          s "bd:0" (files in name order)
 ```
 
-Recordings can be WAV or FLAC. A recording needs a `.words.json` transcript
-(each word and its start and end in seconds) before `vox` can use it; making
-that automatically is not built yet.
+Recordings can be WAV, FLAC or Ogg Opus. With a `.words.json` transcript (each
+word and its start and end in seconds) `vox` can pick by words; without one,
+by seconds (`vox "rice:12.5-15"`). Making transcripts automatically is #3.
+
+## The built-in pack (the default library)
+
+`assets/pack/` ships with the app and is always loaded beside your own
+`library/` folder (`--pack DIR` to use another copy, `--no-pack` to leave it
+out; `MUSICGEN_PACK` works too). Every file is public domain or CC0; its own
+`README.md`, `SOURCES.md`, `LICENSES/` and `catalog/` (with a SHA-256 per
+file) say where each came from. The files are exactly as delivered.
+
+- **Instruments**, played with `note ... # s "name"`: `piano` (Steinway B,
+  88 keys, 3 velocity layers), `pad`, `edm_pluck`, `supersaw_lead`,
+  `fm_bell_keys`, `organ_stab`, `bass_808`, `sub_bass`, `reese_bass`,
+  `acid_bass`, and `drum_kit_gm` (General MIDI drum keys: `c2` kick, `d2`
+  snare, `d#2` clap, `f#2` closed hat...). Notes outside an instrument's range
+  move by octaves into it; `velocity` (1 to 127) picks the piano's layer, and
+  MIDI phrases pass their own velocities.
+- **One-shots**, by kind: `s "kick:3"` (27 kicks), `snare`, `clap`,
+  `hat_closed`, `hat_open`, `hat_pedal`, `tom`, `perc`, `ride`, `rim`,
+  `shaker`, `crash`, `cowbell`, `clave`, and FX `riser`, `downlifter`,
+  `impact`, `sweep`, `reverse`, `zap`. A sample folder of yours with the same
+  name wins.
+- **Speeches**: 60 public-domain recordings (NASA mission audio, FDR's "Day
+  of Infamy", voices from before 1926). They have no transcripts yet (#3), so
+  pick a slice by seconds: `vox "fdr_day_of_infamy_speech_1941:20-22.5"`. A
+  transcript you add as `library/vocals/<id>.words.json` makes them usable by
+  their words too. Don't present them as endorsed by NASA, the White House or
+  anyone heard in them.
 
 ## An agent at the controls (MCP)
 

@@ -469,6 +469,9 @@ function drawInspector() {
         if (hit >= 0) e.append(el("small", { text: w.start.toFixed(1) + "s" }));
         words.append(e);
       });
+    } else if (rec) {
+      for (const u of used) words.append(el("span", { class: "word pick", text: `${u.from.toFixed(1)}–${u.to.toFixed(1)} s` }));
+      words.append(el("div", { class: "note", text: `${rec.title || rec.id}: no transcript yet, so this part is picked by seconds.` }));
     } else words.append(el("span", { class: "note", text: "no transcript words for this part" }));
     box.append(words);
   }
@@ -549,7 +552,7 @@ function snippet(rec, q) {
 function matches(item, q) {
   if (!q) return true;
   q = q.toLowerCase();
-  if ((item.id || item.name || "").toLowerCase().includes(q) || (item.file || "").toLowerCase().includes(q)) return true;
+  if ([item.id, item.name, item.file, item.title, item.category].some((x) => (x || "").toLowerCase().includes(q))) return true;
   if (item.words) {
     const joined = item.words.map((w) => w.w.toLowerCase()).join(" ");
     return joined.includes(q);
@@ -599,9 +602,9 @@ function drawLibrary() {
   const q = S.query.trim();
   const box = $("items");
   box.replaceChildren();
-  const list = S.lib[S.tab] || [];
+  const list = S.tab === "samples" ? [...(S.lib.instruments || []).map((i) => ({ ...i, instrument: true })), ...S.lib.samples] : S.lib[S.tab] || [];
   const shown = list.filter((x) => matches(x, q));
-  const noun = { vocals: "recording", midi: "MIDI file", samples: "sample set" }[S.tab];
+  const noun = { vocals: "recording", midi: "MIDI file", samples: "sound" }[S.tab];
   $("libcount").textContent = `${shown.length} ${noun}${shown.length === 1 ? "" : "s"}${q ? " match" : ""}`;
   if (!list.length) {
     const where = { vocals: "library/vocals/ (WAV or FLAC, with a .words.json transcript)", midi: "library/midi/ (.mid files)", samples: "library/samples/<name>/ (WAV files)" }[S.tab];
@@ -616,8 +619,10 @@ function drawLibrary() {
     const item = el("div", { role: "listitem" });
     const head = el("button", { class: "item" + (open ? " sel" : ""), "aria-expanded": open ? "true" : "false", onclick: () => { S.open = open ? null : S.tab + ":" + id; S.picked = []; drawLibrary(); } });
     if (S.tab === "vocals") {
-      head.append(el("div", { class: "t" }), el("div", { class: "m", text: `${it.file} · ${fmtDur(it.duration)} · ${it.transcribed ? "transcribed" : "no transcript"}` }));
-      head.firstChild.innerHTML = hl(id, q);
+      const pack = it.source === "pack";
+      head.append(el("div", { class: "t" }), el("div", { class: "m", text: `${pack ? id : it.file} · ${fmtDur(it.duration)} · ${it.transcribed ? "transcribed" : "by seconds"}` }));
+      head.firstChild.innerHTML = hl(pack && it.title ? it.title : id, q);
+      head.title = pack ? `${it.title}: built-in pack, public domain` : it.file;
       const bars = el("div", { class: "wbars", "aria-hidden": "true" });
       const n = 70, dur = Math.max(it.duration, 1), dens = new Array(n).fill(0);
       for (const w of it.words) dens[Math.min(n - 1, Math.floor((w.start / dur) * n))]++;
@@ -629,8 +634,8 @@ function drawLibrary() {
       head.append(el("div", { class: "t m" }), el("div", { class: "m", text: `${it.file} · ${it.bars} bars · ${it.tracks.length} track${it.tracks.length === 1 ? "" : "s"}` }));
       head.firstChild.innerHTML = hl(id, q);
     } else {
-      head.append(el("div", { class: "t m" }), el("div", { class: "m", text: `${it.files.length} file${it.files.length === 1 ? "" : "s"} · s "${it.name}:0"` }));
-      head.firstChild.innerHTML = hl(id, q);
+      head.append(el("div", { class: "t m" }), el("div", { class: "m", text: it.instrument ? `instrument · keys ${noteName(it.key_range[0])}–${noteName(it.key_range[1])}` : `${it.files.length} one-shot${it.files.length === 1 ? "" : "s"} · s "${it.name}:0"` }));
+      head.firstChild.innerHTML = hl(it.instrument ? it.name : id, q);
     }
     item.append(head);
     if (open) item.append(details(it));
@@ -641,7 +646,24 @@ function drawLibrary() {
 function details(it) {
   const m = el("div", { class: "more" });
   if (S.tab === "vocals") {
-    if (!it.words.length) { m.append(el("p", { class: "empty", text: "No transcript yet: add a .words.json beside the recording." })); return m; }
+    if (!it.words.length) {
+      // no transcript yet: pick the slice by seconds
+      const max = Math.max(0.5, it.duration || 600);
+      const from = el("input", { type: "number", min: 0, max, step: "0.1", value: 0, "aria-label": "From second" });
+      const to = el("input", { type: "number", min: 0, max, step: "0.1", value: Math.min(3, max), "aria-label": "To second" });
+      const ref = () => {
+        const a = +(+from.value).toFixed(2), b = +(+to.value).toFixed(2);
+        return a >= 0 && b > a && b - a <= 60 && b <= max + 0.01 ? `vox "${it.id}:${a}-${b}"` : null;
+      };
+      const bad = () => say("seconds must run forward, at most 60 s apart, within the recording", "bad");
+      m.append(el("p", { class: "note", text: "No transcript yet, so pick it by seconds." }),
+        el("label", {}, "from", from, "to", to, "s"),
+        el("div", {},
+          el("button", { class: "chip cy", text: "listen", onclick: () => { const r = ref(); if (r) listen(r, Math.max(1, Math.ceil((+to.value - +from.value) / cycleSecs()))); else bad(); } }),
+          el("button", { class: "chip", text: "insert as a part", onclick: () => { const r = ref(); if (r) insertLine(r); else bad(); } })));
+      if (it.source === "pack") m.append(el("p", { class: "note", text: "Built-in pack, public domain." }));
+      return m;
+    }
     const ws = el("div", { class: "words", role: "group", "aria-label": "Words: pick one, then shift-click to pick a run" });
     const q = S.query.trim().toLowerCase();
     let start = 0;
@@ -682,6 +704,16 @@ function details(it) {
       el("div", {},
         el("button", { class: "chip cy", text: "listen", onclick: () => { const r = ref(); if (r) listen(r, Math.min(4, parseInt(to.value, 10) - parseInt(from.value, 10) + 1)); else say("bars must run forward, at most 64", "bad"); } }),
         el("button", { class: "chip", text: "insert as a part", onclick: () => { const r = ref(); if (r) insertLine(r); else say("bars must run forward, at most 64", "bad"); } })));
+  } else if (it.instrument) {
+    // a chord near the middle of its range
+    const mid = Math.floor((it.key_range[0] + it.key_range[1]) / 2);
+    const root = Math.max(it.key_range[0], mid - (mid % 12));
+    const notes = [0, 4, 7, 12].map((k) => noteName(root + k).toLowerCase()).join(" ");
+    const expr = `note "${notes}" # s "${it.name}"`;
+    m.append(el("p", { class: "note", text: `Plays keys ${noteName(it.key_range[0])} to ${noteName(it.key_range[1])}; other notes move by octaves into range.` }),
+      el("div", {},
+        el("button", { class: "chip cy", text: "listen", onclick: () => listen(expr, 1) }),
+        el("button", { class: "chip", text: "insert as a part", onclick: () => insertLine(expr) })));
   } else {
     m.append(el("div", {},
       el("button", { class: "chip cy", text: "listen", onclick: () => listen(`s "${it.name}"`, 1) }),
@@ -937,4 +969,11 @@ function gotoLine(n) {
   n = clamp(n, 1, lines.length);
   t.selectionStart = t.selectionEnd = lines.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0);
   drawEditor();
+}
+
+// MIDI note number to a name: 60 -> C4
+function noteName(n) {
+  const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  n = Math.round(n);
+  return names[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
 }

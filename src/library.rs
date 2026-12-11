@@ -41,6 +41,10 @@ pub struct MidiEntry {
 pub struct Recording {
     pub id: String,
     pub file: String,
+    /// A readable name: the catalog title for pack recordings, else the file name.
+    pub title: String,
+    /// "yours" (your library folder) or "pack" (the built-in pack).
+    pub source: &'static str,
     /// Seconds, from the transcript's last word when the audio isn't read yet.
     pub duration: f64,
     pub transcribed: bool,
@@ -62,6 +66,10 @@ pub struct Library {
     pub vocals: Vec<Recording>,
     pub midi: Vec<MidiEntry>,
     pub samples: Vec<SampleSet>,
+    /// Sampled instruments from the pack, played with `note ... # s "name"`.
+    pub instruments: Vec<crate::pack::Instrument>,
+    #[serde(skip)]
+    pub pack: Option<Arc<crate::pack::Pack>>,
     /// Files that couldn't be read, with why.
     pub problems: Vec<String>,
     #[serde(skip)]
@@ -209,6 +217,8 @@ impl Library {
             lib.vocals.push(Recording {
                 id: make_id(stem),
                 file: name(&p),
+                title: stem.to_string(),
+                source: "yours",
                 duration: words.last().map(|w| w.end).unwrap_or(0.0),
                 transcribed,
                 words,
@@ -239,6 +249,78 @@ impl Library {
         dedupe(&mut lib.midi, |m| &mut m.id);
         dedupe(&mut lib.vocals, |m| &mut m.id);
         lib
+    }
+
+    /// Your folder, then the built-in pack: its instruments, its one-shots as
+    /// sample sets by kind (`kick`, `snare`, `riser`...), and its spoken
+    /// recordings. Yours win where names clash. A transcript for a pack
+    /// recording can sit in your `vocals/` folder as `<id>.words.json`.
+    pub fn load_with_pack(root: &Path, pack: Option<&Path>) -> Library {
+        let mut lib = Library::load(root);
+        let Some(dir) = pack else { return lib };
+        let p = crate::pack::Pack::load(dir);
+        lib.problems.extend(p.problems.iter().cloned());
+        for (kind, files) in &p.oneshots {
+            if lib.samples.iter().any(|s| &s.name == kind) {
+                continue;
+            }
+            let paths: Vec<PathBuf> = files.iter().filter_map(|f| p.path(f)).collect();
+            lib.samples.push(SampleSet {
+                name: kind.clone(),
+                files: files
+                    .iter()
+                    .map(|f| f.rsplit('/').next().unwrap_or(f).to_string())
+                    .collect(),
+                paths,
+            });
+        }
+        for s in &p.spoken {
+            let Some(path) = p.path(&s.file) else {
+                continue;
+            };
+            let stem = path
+                .file_stem()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_string();
+            let id = make_id(&stem);
+            if lib.vocals.iter().any(|r| r.id == id) {
+                continue;
+            }
+            let tp = root.join("vocals").join(format!("{id}.words.json"));
+            let (words, transcribed) =
+                match std::fs::read_to_string(&tp).ok().map(|j| parse_words(&j)) {
+                    Some(Ok(w)) => (w, true),
+                    Some(Err(e)) => {
+                        lib.problems.push(format!("{id}.words.json: {e}"));
+                        (vec![], false)
+                    }
+                    None => (vec![], false),
+                };
+            lib.vocals.push(Recording {
+                id,
+                file: s.file.rsplit('/').next().unwrap_or(&s.file).to_string(),
+                title: s.title.clone(),
+                source: "pack",
+                duration: s.duration,
+                transcribed,
+                words,
+                path,
+            });
+        }
+        lib.instruments = p.instruments.clone();
+        lib.pack = Some(Arc::new(p));
+        lib
+    }
+
+    pub fn instrument(&self, name: &str) -> Option<&crate::pack::Instrument> {
+        self.instruments.iter().find(|i| i.name == name)
+    }
+
+    /// A pack file's audio, mono at 44.1 kHz (decoded once, then cached).
+    pub fn pack_audio(&self, rel: &str) -> Option<Arc<Vec<f32>>> {
+        let p = self.pack.as_ref()?.path(rel)?;
+        self.audio(&p).ok()
     }
 
     fn audio(&self, p: &Path) -> Result<Arc<Vec<f32>>, String> {
@@ -315,8 +397,17 @@ impl Resolver for Library {
             .iter()
             .find(|r| r.id == rec)
             .ok_or_else(|| format!("no recording '{rec}' in the library"))?;
+        if let Some(span) = parse_secs_range(words) {
+            let (a, b) = span?;
+            if r.duration > 0.0 && b > r.duration + 0.01 {
+                return Err(format!("'{rec}' is only {:.1} s long", r.duration));
+            }
+            return Ok((r.id.clone(), a, b));
+        }
         if !r.transcribed {
-            return Err(format!("'{rec}' has no transcript yet"));
+            return Err(format!(
+                "'{rec}' has no transcript yet: pick it by seconds, like {rec}:12.5-15"
+            ));
         }
         let (a, b) =
             find_words(&r.words, words).ok_or_else(|| format!("'{rec}' never says \"{words}\""))?;
@@ -452,5 +543,118 @@ mod tests {
         fn check(l: &Library) -> bool {
             l.phrase("x", 1, 1, None).unwrap_err().contains("none yet")
         }
+    }
+}
+
+/// `12.5-15` (seconds) as a span: `None` when it isn't a time range at all,
+/// `Some(Err)` when it is one but unusable.
+pub fn parse_secs_range(s: &str) -> Option<Result<(f64, f64), String>> {
+    let (a, b) = s.trim().split_once('-')?;
+    let is_num = |x: &str| !x.is_empty() && x.chars().all(|c| c.is_ascii_digit() || c == '.');
+    if !is_num(a.trim()) || !is_num(b.trim()) {
+        return None;
+    }
+    let (Ok(a), Ok(b)) = (a.trim().parse::<f64>(), b.trim().parse::<f64>()) else {
+        return Some(Err(format!("bad time range \"{s}\"")));
+    };
+    if !(a.is_finite() && b.is_finite()) || b <= a {
+        return Some(Err(format!("time range \"{s}\" must run forward")));
+    }
+    if b - a > 60.0 {
+        return Some(Err("a vocal slice is at most 60 s".into()));
+    }
+    Some(Ok((a, b)))
+}
+
+#[cfg(test)]
+mod pack_tests {
+    use super::*;
+
+    #[test]
+    fn secs_ranges() {
+        assert_eq!(parse_secs_range("12.5-15"), Some(Ok((12.5, 15.0))));
+        assert_eq!(parse_secs_range(" 0-0.5 "), Some(Ok((0.0, 0.5))));
+        for not_range in [
+            "we choose",
+            "the moon-landing",
+            "-5",
+            "5-",
+            "a-b",
+            "",
+            "1e3-2e3",
+        ] {
+            assert_eq!(parse_secs_range(not_range), None, "{not_range}");
+        }
+        for bad in [
+            "5-5",
+            "6-5",
+            "0-61",
+            "1.2.3-4",
+            "99999999999999999999999999999-1",
+        ] {
+            assert!(matches!(parse_secs_range(bad), Some(Err(_))), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_pack_joins_the_library_and_yours_wins() {
+        let dir = std::env::temp_dir().join(format!("mg-pk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("samples/kick")).unwrap();
+        std::fs::create_dir_all(dir.join("vocals")).unwrap();
+        std::fs::write(
+            dir.join("samples/kick/mine.wav"),
+            crate::audio::mono_wav_bytes(&[0.5; 10], 44100),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("vocals/nasa_apollo_11_eagle_has_landed.words.json"),
+            r#"[{"w":"eagle","start":1,"end":1.5}]"#,
+        )
+        .unwrap();
+        let pack = crate::pack::default_dir().unwrap();
+        let lib = Library::load_with_pack(&dir, Some(&pack));
+        assert!(lib.problems.is_empty(), "{:?}", lib.problems);
+        assert_eq!(lib.vocals.len(), 60);
+        assert_eq!(lib.instruments.len(), 11);
+        // your kick set wins over the pack's 27
+        let kick = lib.samples.iter().find(|s| s.name == "kick").unwrap();
+        assert_eq!(kick.files, vec!["mine.wav"]);
+        assert!(lib.samples.iter().any(|s| s.name == "riser"));
+        // a pack recording: by seconds without a transcript, by words with yours
+        let fdr = lib
+            .vocals
+            .iter()
+            .find(|r| r.id.starts_with("fdr_day_of_infamy"))
+            .unwrap();
+        assert_eq!(fdr.source, "pack");
+        assert!(fdr.title.contains("Day of Infamy"));
+        assert!(lib.vox(&fdr.id.clone(), "10-12.5").is_ok());
+        assert!(lib
+            .vox(&fdr.id.clone(), "the people")
+            .unwrap_err()
+            .contains("by seconds"));
+        assert!(lib
+            .vox(&fdr.id.clone(), "900-901")
+            .unwrap_err()
+            .contains("long"));
+        assert_eq!(
+            lib.vox("nasa_apollo_11_eagle_has_landed", "Eagle")
+                .unwrap()
+                .1,
+            1.0
+        );
+        // its audio decodes, and so does a piano sample
+        assert!(
+            lib.recording_audio("nasa_apollo_11_eagle_has_landed")
+                .unwrap()
+                .len()
+                > 44100
+        );
+        let piano = lib.instrument("piano").unwrap();
+        let r = piano.regions_for(60.0, 100)[0].sample.clone();
+        assert!(lib.pack_audio(&r).unwrap().len() > 44100);
+        assert!(lib.pack_audio("../../etc/passwd").is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
