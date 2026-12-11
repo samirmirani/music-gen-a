@@ -402,7 +402,7 @@ fn report_reads_without_writing() {
     let (st, r) = json(s.addr, "GET", "/api/report?section=DROP", None);
     assert_eq!(st, 200);
     assert_eq!(r["section"], "drop");
-    assert_eq!(r["parts"].as_array().unwrap().len(), 6);
+    assert_eq!(r["parts"].as_array().unwrap().len(), 7);
     let (_, after) = json(s.addr, "GET", "/api/state", None);
     assert_eq!(before["version"], after["version"]);
     assert_eq!(json(s.addr, "GET", "/api/report?section=nope", None).0, 404);
@@ -562,4 +562,42 @@ fn mcp_answers_a_supported_protocol_version_and_long_songs_are_refused() {
     let (st, _, b) = req(s.addr, "GET", "/api/audio/song", None, &[]);
     assert_eq!(st, 422);
     assert!(String::from_utf8_lossy(&b).contains("limited to 30 minutes"));
+}
+
+#[test]
+fn the_demo_song_uses_vocals_midi_and_samples_with_no_errors_or_warnings() {
+    // the owner asked for an example using the pack's vocals, MIDI and samples
+    let s = start();
+    let mut kinds = std::collections::BTreeSet::new();
+    let song = musicgen::song::Song::demo();
+    for sec in &song.sections {
+        let (st, r) = json(
+            s.addr,
+            "GET",
+            &format!("/api/report?section={}", sec.name),
+            None,
+        );
+        assert_eq!(st, 200);
+        assert_eq!(r["errors"], json!([]), "{}: {r}", sec.name);
+        assert_eq!(r["warnings"], json!([]), "{}: {r}", sec.name);
+        for p in r["parts"].as_array().unwrap() {
+            kinds.insert(p["kind"].as_str().unwrap().to_string());
+        }
+    }
+    let code: String = song.sections.iter().map(|s| s.code.as_str()).collect();
+    assert!(code.contains("vox \"nasa_apollo_11"), "a pack speech");
+    assert!(code.contains("phrase \"demo_arps"), "built-in MIDI");
+    for sound in ["\"riser/4\"", "\"pad\"", "\"piano\""] {
+        assert!(code.contains(sound), "pack sample {sound}");
+    }
+    assert!(kinds.contains("vox"));
+    // with no library folder at all, the MIDI still comes built in
+    let bare = musicgen::library::Library::load_with_pack(
+        std::path::Path::new("/nonexistent"),
+        musicgen::pack::default_dir().as_deref(),
+    );
+    for sec in &song.sections {
+        let (_, errs) = musicgen::dsl::eval_program(&sec.code, &bare);
+        assert!(errs.is_empty(), "{}: {errs:?}", sec.name);
+    }
 }

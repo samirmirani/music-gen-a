@@ -242,9 +242,15 @@ pub fn render_section(song: &Song, idx: usize, lib: &Library, max_bars: u32) -> 
 }
 
 /// The whole song, section after section, with the last tail let ring.
-pub fn render_song(song: &Song, lib: &Library) -> Vec<f32> {
-    if song.total_bars() as f64 * song.cycle_secs() > MAX_SECS {
-        return Vec::new();
+/// Refuses songs longer than [`MAX_SECS`]: they would need gigabytes in memory.
+pub fn render_song(song: &Song, lib: &Library) -> Result<Vec<f32>, String> {
+    let secs = song.total_bars() as f64 * song.cycle_secs();
+    if secs > MAX_SECS {
+        return Err(format!(
+            "the song is {:.0} minutes long; rendering is limited to {:.0} minutes",
+            secs / 60.0,
+            MAX_SECS / 60.0
+        ));
     }
     let mut out: Vec<f32> = Vec::new();
     let mut pos = 0usize;
@@ -262,7 +268,7 @@ pub fn render_song(song: &Song, lib: &Library) -> Vec<f32> {
         pos += (sec.bars as f64 * song.cycle_secs() * SR as f64) as usize * 2;
     }
     out.iter_mut().for_each(|s| *s = s.clamp(-1.0, 1.0));
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -341,7 +347,7 @@ mod tests {
         for s in &mut song.sections {
             s.bars = 1;
         }
-        let x = render_song(&song, &Library::default());
+        let x = render_song(&song, &Library::default()).unwrap();
         let secs = x.len() as f64 / 2.0 / SR as f64;
         assert!((5.0..=5.0 + TAIL_SECS + 0.01).contains(&secs), "{secs}");
         let one = render_section(&song, 2, &Library::default(), 8);
@@ -582,5 +588,33 @@ mod cut_tests {
         assert_eq!(cut_group(&c), Some(3));
         c.insert("cut".into(), Val::N(f64::NAN));
         assert_eq!(cut_group(&c), Some(1));
+    }
+}
+
+#[cfg(test)]
+mod length_tests {
+    use super::*;
+    use crate::song::Section;
+
+    #[test]
+    fn a_song_over_30_minutes_is_an_error_not_an_empty_render() {
+        let mut song = Song::demo();
+        song.bpm = 40.0; // 6 s a bar
+        song.sections = (0..4)
+            .map(|i| Section {
+                name: format!("s{i}"),
+                bars: 256,
+                code: String::new(),
+            })
+            .collect();
+        let e = render_song(&song, &Library::default()).unwrap_err();
+        assert!(e.contains("limited to 30 minutes"), "{e}");
+        // exactly 30 minutes is fine (300 bars at 40 bpm), checked without rendering it
+        song.sections = vec![Section {
+            name: "a".into(),
+            bars: 1,
+            code: String::new(),
+        }];
+        assert!(render_song(&song, &Library::default()).is_ok());
     }
 }

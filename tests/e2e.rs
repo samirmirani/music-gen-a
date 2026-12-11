@@ -852,3 +852,92 @@ fn the_built_in_pack_gives_instruments_one_shots_and_speeches() {
     );
     no_errors(&tab);
 }
+
+#[test]
+fn long_slices_play_once_with_slow_and_short_ones_stay_plain() {
+    let Some(b) = browser(1440, 900) else { return };
+    let s = start();
+    let tab = open(&b, &s, "#drop:2");
+    // the rule, at its edges (one bar is 240/132 s at 132 bpm)
+    let got = js(
+        &tab,
+        r#"(() => { const bar = 240 / 132; return [0.5, bar, bar + 0.01, 2 * bar + 0.01, 64 * bar, 1000, 0, -3, NaN, Infinity].map((s) => once("x", s)); })()"#,
+    );
+    let want = json!([
+        {"expr": "x", "cycles": 1},
+        {"expr": "x", "cycles": 1},
+        {"expr": "slow 2 $ x", "cycles": 2},
+        {"expr": "slow 3 $ x", "cycles": 3},
+        {"expr": "slow 64 $ x", "cycles": 64},
+        {"expr": "slow 64 $ x", "cycles": 64},
+        {"expr": "x", "cycles": 1},
+        {"expr": "x", "cycles": 1},
+        {"expr": "x", "cycles": 1},
+        {"expr": "slow 64 $ x", "cycles": 64}
+    ]);
+    assert_eq!(got, want);
+    // the words path: the whole demo phrase (about 4.7 s) spans 3 bars
+    tab.find_element("#search").unwrap().click().unwrap();
+    tab.type_str("demo voice").unwrap();
+    wait(
+        &tab,
+        "document.querySelectorAll('#items .item').length === 1",
+        "the demo voice",
+    );
+    tab.find_element("#items .item").unwrap().click().unwrap();
+    js(&tab, "[...document.querySelectorAll('#items .more .word')].find(w => w.textContent === 'this').click()");
+    js(&tab, "(() => { const w = [...document.querySelectorAll('#items .more .word')].find(w => w.textContent === 'along'); w.dispatchEvent(new MouseEvent('click', {bubbles: true, shiftKey: true})); return true; })()");
+    js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'insert as a part').click()");
+    wait(&tab, "document.getElementById('code').value.includes(`slow 3 $ vox \"demo_voice:'this is a demo voice ready to sing along'\" # tune \"a minor\"`)", "a slowed word phrase");
+    // a short phrase stays plain
+    js(&tab, "[...document.querySelectorAll('#items .more .word')].find(w => w.textContent === 'ready').click()");
+    js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'insert as a part').click()");
+    wait(
+        &tab,
+        "/\\$ vox \"demo_voice:'ready'\" # tune/.test(document.getElementById('code').value)",
+        "a plain one-word line",
+    );
+    ctrl_enter(&tab);
+    wait(
+        &tab,
+        "document.getElementById('out').textContent.includes('ok drop')",
+        "ok",
+    );
+    no_errors(&tab);
+}
+
+#[test]
+fn midi_in_folders_shows_its_folder_and_is_found_by_it() {
+    let Some(b) = browser(1440, 900) else { return };
+    let s = start();
+    let m = musicgen::demo::demo_arps_midi();
+    let p = s.dir.join("library/midi/AbtF/swallows/swallows.mid");
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, &m).unwrap();
+    json(s.addr, "POST", "/api/library/reload", None);
+    let tab = open(&b, &s, "");
+    tab.find_element("#tab-midi").unwrap().click().unwrap();
+    tab.find_element("#search").unwrap().click().unwrap();
+    tab.type_str("abtf").unwrap();
+    wait(
+        &tab,
+        "document.querySelectorAll('#items .item').length === 1",
+        "one match by folder",
+    );
+    assert_eq!(
+        js(
+            &tab,
+            "document.querySelector('#items .item .t').textContent"
+        ),
+        json!("swallows")
+    );
+    let meta = js(
+        &tab,
+        "document.querySelector('#items .item .t + .m').textContent",
+    );
+    assert!(
+        meta.as_str().unwrap().starts_with("AbtF/swallows · 4 bars"),
+        "{meta}"
+    );
+    no_errors(&tab);
+}

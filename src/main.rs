@@ -26,19 +26,30 @@ struct Opts {
     rest: Vec<String>,
 }
 
+/// `MUSICGEN_ALLOW_HOSTS`: names separated by commas; blanks are ignored.
+fn split_hosts(list: &str) -> Vec<String> {
+    list.split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
 fn parse_args(args: &[String]) -> Result<Opts, String> {
+    parse_args_env(
+        args,
+        &std::env::var("MUSICGEN_ALLOW_HOSTS").unwrap_or_default(),
+    )
+}
+
+/// [`parse_args`] with the allowed-hosts variable given, for tests.
+fn parse_args_env(args: &[String], env_hosts: &str) -> Result<Opts, String> {
     let mut o = Opts {
         cmd: "serve".into(),
         port: std::env::var("PORT").unwrap_or_else(|_| "8080".into()),
         host: std::env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into()),
         library: "library".into(),
         pack: musicgen::pack::default_dir(),
-        allow_hosts: std::env::var("MUSICGEN_ALLOW_HOSTS")
-            .unwrap_or_default()
-            .split(',')
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect(),
+        allow_hosts: split_hosts(env_hosts),
         song: "song.json".into(),
         rest: vec![],
     };
@@ -76,6 +87,19 @@ fn load_song(p: &Path) -> Result<Song, String> {
     }
 }
 
+/// `app render`: writes the song as a WAV; an error leaves no file behind.
+fn cmd_render(o: &Opts) -> Result<String, String> {
+    let out = o.rest.first().ok_or("render needs an output .wav path")?;
+    let song = load_song(&o.song)?;
+    let lib = Library::load_with_pack(&o.library, o.pack.as_deref());
+    let x = render::render_song(&song, &lib)?;
+    std::fs::write(out, wav_bytes(&x, SR)).map_err(|e| e.to_string())?;
+    Ok(format!(
+        "wrote {out} ({:.1} s)",
+        x.len() as f64 / 2.0 / SR as f64
+    ))
+}
+
 const HELP: &str = "MUSIC·GEN: a live-coded EDM generator
 
   app [serve] [--port 8080] [--host 127.0.0.1] [--library library] [--song song.json]
@@ -107,15 +131,7 @@ fn main() {
                 .map(|_| println!("wrote a demo library to {d}")),
             None => Err("demo-library needs a folder".into()),
         },
-        "render" => (|| {
-            let out = o.rest.first().ok_or("render needs an output .wav path")?;
-            let song = load_song(&o.song)?;
-            let lib = Library::load_with_pack(&o.library, o.pack.as_deref());
-            let x = render::render_song(&song, &lib);
-            std::fs::write(out, wav_bytes(&x, SR)).map_err(|e| e.to_string())?;
-            println!("wrote {out} ({:.1} s)", x.len() as f64 / 2.0 / SR as f64);
-            Ok(())
-        })(),
+        "render" => cmd_render(&o).map(|m| println!("{m}")),
         "serve" => (|| {
             let song = load_song(&o.song)?;
             let mut app = App::new(
@@ -192,5 +208,95 @@ mod tests {
         std::fs::write(&p, "{").unwrap();
         assert!(load_song(&p).is_err());
         std::fs::remove_file(&p).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod more_tests {
+    use super::*;
+
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn allowed_hosts_from_flags_and_the_environment() {
+        let o = parse_args_env(
+            &s(&["--allow-host", "c.lan", "--allow-host", "d.lan"]),
+            " a.lan , ,b.lan,",
+        )
+        .unwrap();
+        assert_eq!(o.allow_hosts, vec!["a.lan", "b.lan", "c.lan", "d.lan"]);
+        assert!(parse_args_env(&s(&[]), "").unwrap().allow_hosts.is_empty());
+        assert!(parse_args_env(&s(&[]), " , ,, ")
+            .unwrap()
+            .allow_hosts
+            .is_empty());
+        let e = parse_args_env(&s(&["serve", "--allow-host"]), "")
+            .err()
+            .unwrap();
+        assert!(e.contains("--allow-host needs a value"), "{e}");
+        assert_eq!(split_hosts("x"), vec!["x"]);
+    }
+
+    #[test]
+    fn render_refuses_a_song_over_30_minutes_and_writes_nothing() {
+        let dir = std::env::temp_dir().join(format!("mg-cli-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut song = Song::demo();
+        song.bpm = 40.0;
+        song.sections = (0..4)
+            .map(|i| musicgen::song::Section {
+                name: format!("s{i}"),
+                bars: 256,
+                code: String::new(),
+            })
+            .collect();
+        std::fs::write(dir.join("long.json"), serde_json::to_string(&song).unwrap()).unwrap();
+        let out = dir.join("out.wav");
+        let o = parse_args_env(
+            &s(&[
+                "render",
+                "--no-pack",
+                "--library",
+                "/nonexistent",
+                "--song",
+                dir.join("long.json").to_str().unwrap(),
+                out.to_str().unwrap(),
+            ]),
+            "",
+        )
+        .unwrap();
+        let e = cmd_render(&o).unwrap_err();
+        assert!(e.contains("limited to 30 minutes"), "{e}");
+        assert!(!out.exists());
+        // a short song renders and says how long it is
+        song.bpm = 240.0;
+        song.sections = vec![musicgen::song::Section {
+            name: "a".into(),
+            bars: 2,
+            code: "d1 $ s \"bd*4\"".into(),
+        }];
+        std::fs::write(
+            dir.join("short.json"),
+            serde_json::to_string(&song).unwrap(),
+        )
+        .unwrap();
+        let o = parse_args_env(
+            &s(&[
+                "render",
+                "--no-pack",
+                "--library",
+                "/nonexistent",
+                "--song",
+                dir.join("short.json").to_str().unwrap(),
+                out.to_str().unwrap(),
+            ]),
+            "",
+        )
+        .unwrap();
+        assert!(cmd_render(&o).unwrap().starts_with("wrote"));
+        assert!(std::fs::metadata(&out).unwrap().len() > 44);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

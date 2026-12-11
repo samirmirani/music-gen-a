@@ -983,6 +983,7 @@ function noteName(n) {
 // A one-step pattern plays every bar. For a slice longer than a bar, slow it
 // so it plays once across as many bars as it needs, instead of piling up.
 function once(expr, secs) {
-  const cycles = Math.max(1, Math.min(64, Math.ceil((secs - 1e-6) / cycleSecs())));
+  const n = Math.ceil((secs - 1e-6) / cycleSecs());
+  const cycles = Number.isFinite(n) ? Math.max(1, Math.min(64, n)) : n > 0 ? 64 : 1;
   return { expr: cycles > 1 ? `slow ${cycles} $ ${expr}` : expr, cycles };
 }

@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex};
 
 const MAX_FILE: u64 = 1 << 30;
 const MAX_WORDS: usize = 500_000;
+const MAX_MIDI_FILES: usize = 20_000;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Word {
@@ -217,7 +218,11 @@ impl Library {
                 .to_string()
         };
         let midi_root = root.join("midi");
-        for p in files_deep(&midi_root, 4, 20_000) {
+        let found = files_deep(&midi_root, 4, MAX_MIDI_FILES);
+        if found.len() >= MAX_MIDI_FILES {
+            lib.problems.push(format!("{MAX_MIDI_FILES} or more files under midi/: only {MAX_MIDI_FILES} were read, so some were skipped"));
+        }
+        for p in found {
             if !matches!(ext(&p).as_str(), "mid" | "midi") {
                 continue;
             }
@@ -346,6 +351,22 @@ impl Library {
                 words,
                 path,
             });
+        }
+        // built-in MIDI sits beside the pack: assets/midi/
+        if let Some(assets) = dir.parent() {
+            let builtin = Library::load(assets);
+            lib.problems.extend(builtin.problems);
+            for mut m in builtin.midi {
+                if lib.midi.iter().any(|x| x.id == m.id) {
+                    continue;
+                }
+                m.folder = if m.folder.is_empty() {
+                    "built-in".into()
+                } else {
+                    format!("built-in/{}", m.folder)
+                };
+                lib.midi.push(m);
+            }
         }
         lib.instruments = p.instruments.clone();
         lib.pack = Some(Arc::new(p));

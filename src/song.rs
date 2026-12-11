@@ -127,22 +127,24 @@ d9 $ s "riser/4" # gain 0.7
                     "drop",
                     16,
                     r#"
--- DROP: everything below plays in this section
+-- DROP: built-in drums and synths, plus two Apollo voice lines from the pack
 d1 $ s "bd*4" # gain 1.1
 d2 $ s "~ cp ~ cp" # verb 0.2
 d3 $ s "hh*8" # gain "0.9 0.6"
 d4 $ note "a2 ~ a2 [c3 e3]" # s "bass" # lpf 900
 d5 $ note "<[a4 c5 e5 a5]*2 [f4 a4 c5 f5]*2>" # s "supersaw" # lpf 3200 # delay 0.3
 d7 $ every 4 (fast 2) $ s "rim(3,8)"
+d6 $ slow 4 $ vox "nasa_apollo_11_eagle_has_landed:3.9-4.9 ~ nasa_apollo_11_thats_one_small_step_for_a_man:0.3-1.5 ~"
+  # verb 0.35 # gain 1.4
 "#,
                 ),
                 s(
                     "break",
                     8,
                     r#"
--- BREAK: sampled pad and piano from the built-in pack
+-- BREAK: the built-in MIDI on the sampled piano, over the sampled pad
 d5 $ note "<a3 f3 c4 g3>" # s "pad" # verb 0.5 # legato 1
-d8 $ note "a4 ~ e5 ~ c5 ~ e5 ~" # s "piano" # delay 0.3 # verb 0.3
+d8 $ phrase "demo_arps:1-4:1" # s "piano" # verb 0.3 # gain 0.9
 "#,
                 ),
                 s(

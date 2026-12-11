@@ -11,6 +11,16 @@ cargo run --release -- demo-library library   # optional: demo MIDI, a test voic
 cargo run --release                           # then open http://localhost:8080
 ```
 
+## The example song
+
+With no `song.json` (delete it to get it back), the app opens **first_light**, an example that uses the vocals, MIDI and samples of the built-in library together:
+
+- **build**: a riser from the pack every 4 bars (`s "riser/4"`)
+- **drop**: two Apollo 11 voice lines from the pack (`vox "nasa_apollo_11_eagle_has_landed:3.9-4.9 …"`), one every 2 bars over the beat
+- **break**: the built-in MIDI file `demo_arps` played on the pack's Steinway (`phrase "demo_arps:1-4:1" # s "piano"`) over the sampled `pad`
+
+Click a section in the song strip and press PLAY.
+
 ## The console
 
 - **Code** (middle): one file per section. Each part is a line
@@ -48,8 +58,14 @@ Sounds: drums `bd sn cp hh oh rim lt mt ht cr cb` (synthesized; a sample
 folder of the same name replaces them), synths `sine tri saw square
 supersaw pluck bass`, and any sample folder in your library.
 
+A vocal stops when the next vocal in the same part starts, so long slices never
+pile up; `# cut 0` lets them overlap (two vocals that start together otherwise
+play only the last), and `# cut 1` (or any number) does the same for any sound.
+A slice longer than a bar repeats every bar unless slowed: `slow 2 $ vox "…"`
+(the library's insert does this for you).
+
 Functions: `s note n phrase vox gain lpf hpf resonance verb delay delaytime
-delayfb pan speed stutter shape attack release legato tune fast slow every rev
+delayfb pan speed stutter cut velocity shape attack release legato tune fast slow every rev
 degrade stack cat fastcat range sine cosine saw isaw tri square rand`. The
 console's `/api/reference` lists each with one line of help.
 
@@ -87,6 +103,7 @@ file) say where each came from. The files are exactly as delivered.
   `shaker`, `crash`, `cowbell`, `clave`, and FX `riser`, `downlifter`,
   `impact`, `sweep`, `reverse`, `zap`. A sample folder of yours with the same
   name wins.
+- **MIDI**: `assets/midi/demo_arps.mid`, an original arpeggio and chords made by this project's code. Your own MIDI goes in `library/midi/`, in subfolders if you like (composer/piece); each file shows its folder, and search finds it by folder.
 - **Speeches**: 60 public-domain recordings (NASA mission audio, FDR's "Day
   of Infamy", voices from before 1926). They have no transcripts yet (#3), so
   pick a slice by seconds: `vox "fdr_day_of_infamy_speech_1941:20-22.5"`. A
@@ -113,8 +130,11 @@ log says what the agent did.
     app demo-library DIR
 
 The song is saved to `song.json` on every change. The server listens on
-127.0.0.1 only unless `--host`/`HOST` says otherwise, and refuses writes from
-other web pages (cross-origin requests).
+127.0.0.1 only unless `--host`/`HOST` says otherwise. It answers only requests
+addressed to `localhost` or an IP address, or to a name you allow with
+`--allow-host NAME` (or `MUSICGEN_ALLOW_HOSTS=a,b`), so a web page can't reach it
+through DNS rebinding; and it refuses writes from other web pages
+(cross-origin requests).
 
 ## Tests
 

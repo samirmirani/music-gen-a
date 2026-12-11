@@ -5,10 +5,9 @@ use crate::audio::{mono_wav_bytes, SR};
 use crate::{midi, synth};
 use std::path::Path;
 
-pub fn demo_library(dir: &Path) -> std::io::Result<()> {
-    for d in ["midi", "vocals", "samples/thump"] {
-        std::fs::create_dir_all(dir.join(d))?;
-    }
+/// Two original tracks (an A minor arpeggio and its chords, 4 bars), made
+/// here; also shipped as `assets/midi/demo_arps.mid`.
+pub fn demo_arps_midi() -> Vec<u8> {
     let arp: Vec<(u8, f64, f64)> = (0..32)
         .map(|i| {
             (
@@ -23,10 +22,14 @@ pub fn demo_library(dir: &Path) -> std::io::Result<()> {
         .enumerate()
         .flat_map(|(b, c)| c.iter().map(move |k| (*k, b as f64 * 4.0, 4.0)))
         .collect();
-    std::fs::write(
-        dir.join("midi/demo_arps.mid"),
-        midi::write_simple(&[("arp", arp), ("chords", chords)], 96),
-    )?;
+    midi::write_simple(&[("arp", arp), ("chords", chords)], 96)
+}
+
+pub fn demo_library(dir: &Path) -> std::io::Result<()> {
+    for d in ["midi", "vocals", "samples/thump"] {
+        std::fs::create_dir_all(dir.join(d))?;
+    }
+    std::fs::write(dir.join("midi/demo_arps.mid"), demo_arps_midi())?;
     // a buzzy "voice": a sawtooth through two vowel formants, one slightly
     // off-key note per word, so auto-tune has something to do
     let words = [
@@ -58,4 +61,31 @@ pub fn demo_library(dir: &Path) -> std::io::Result<()> {
     let kick = synth::drum("bd", 3, SR, 1).unwrap_or_default();
     std::fs::write(dir.join("samples/thump/01.wav"), mono_wav_bytes(&kick, SR))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_shipped_midi_is_what_the_code_makes() {
+        let dir = crate::pack::default_dir().expect("assets/pack");
+        let shipped = std::fs::read(dir.parent().unwrap().join("midi/demo_arps.mid")).unwrap();
+        assert_eq!(shipped, super::demo_arps_midi());
+    }
+
+    #[test]
+    fn built_in_midi_loads_with_the_pack() {
+        let dir = crate::pack::default_dir().unwrap();
+        let lib = crate::library::Library::load_with_pack(
+            std::path::Path::new("/nonexistent"),
+            Some(&dir),
+        );
+        let m = lib
+            .midi
+            .iter()
+            .find(|m| m.id == "demo_arps")
+            .expect("demo_arps");
+        assert_eq!(m.folder, "built-in");
+        assert_eq!(m.bars, 4);
+        assert!(lib.problems.is_empty(), "{:?}", lib.problems);
+    }
 }

@@ -179,10 +179,14 @@ impl App {
         let m = req.method.as_str();
         let p = req.path.as_str();
         if !host_allowed(req.header("host"), &self.allow_hosts) {
-            eprintln!(
-                "refused a request for Host {:?}: start with --allow-host NAME to allow it",
-                req.header("host").unwrap_or("")
-            );
+            // logged a few times only, so a hostile page can't fill the log
+            static LOGGED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            if LOGGED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 20 {
+                eprintln!(
+                    "refused a request for Host {:?}: start with --allow-host NAME to allow it",
+                    req.header("host").unwrap_or("")
+                );
+            }
             return Response::text(421, "this server only answers for localhost, IP addresses and names given with --allow-host");
         }
         if m != "GET" && m != "HEAD" && !Self::same_origin(req) {
@@ -262,19 +266,10 @@ impl App {
             }
             ("GET", "/api/audio/song") => {
                 let song = self.song();
-                // a 1024-bar song at 40 bpm would need gigabytes in memory
-                let secs = song.total_bars() as f64 * song.cycle_secs();
-                if secs > render::MAX_SECS {
-                    return Response::text(
-                        422,
-                        &format!(
-                            "the song is {:.0} minutes long; rendering is limited to {:.0} minutes",
-                            secs / 60.0,
-                            render::MAX_SECS / 60.0
-                        ),
-                    );
-                }
-                let x = render::render_song(&song, &self.lib());
+                let x = match render::render_song(&song, &self.lib()) {
+                    Ok(x) => x,
+                    Err(e) => return Response::text(422, &e),
+                };
                 Response::new(200, "audio/wav", wav_bytes(&x, SR)).with_header(
                     "Content-Disposition",
                     &format!("attachment; filename=\"{}.wav\"", safe_file(&song.name)),
