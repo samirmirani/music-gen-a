@@ -109,6 +109,8 @@ function drawFiles() {
     role: "tab", "aria-selected": i === S.sec ? "true" : "false", class: S.dirty[sec.name] ? "dirty" : "",
     text: `${sec.name}.tidal`, title: S.dirty[sec.name] ? "Changed: Ctrl+Enter to play it" : "", onclick: () => selectSection(i),
   })));
+  const sel = f.querySelector("[aria-selected=true]");
+  if (sel && (sel.offsetLeft < f.scrollLeft || sel.offsetLeft + sel.offsetWidth > f.scrollLeft + f.clientWidth)) f.scrollLeft = sel.offsetLeft - 8;
 }
 
 async function putSong(mut, what) {
@@ -118,7 +120,7 @@ async function putSong(mut, what) {
     const st = await api("PUT", "/api/song", next);
     applyState(st, true);
     say(what);
-    await evalSection(false);
+    await refreshReport();
   } catch (e) { say(esc(e.message), "bad"); }
 }
 
@@ -164,7 +166,7 @@ function selectSection(i) {
   S.report = S.reports[cur().name] || null;
   drawSong();
   loadEditor();
-  if (!S.report) evalSection(false);
+  if (!S.report) refreshReport();
   if (S.playing) startAudio();
 }
 
@@ -301,6 +303,20 @@ async function evalSection(play) {
   } catch (e) { say(esc(e.message), "bad"); }
 }
 
+// What the saved code of the current section does. Reads only: switching
+// sections or picking up an agent's change never writes stale code back.
+async function refreshReport() {
+  const name = cur().name;
+  try {
+    const r = await api("GET", "/api/report?section=" + encodeURIComponent(name));
+    S.reports[name] = r;
+    if (cur().name === name) S.report = r;
+    drawSong();
+    drawEditor();
+    drawUsed();
+  } catch (e) { say(esc(e.message), "bad"); }
+}
+
 // ------------------------------------------------------------------ write-back
 // Finds the statement under the cursor and sets `# name value` in it.
 function setParam(name, value, remove) {
@@ -330,6 +346,7 @@ function setParam(name, value, remove) {
   t.value = lines.join("\n");
   t.selectionStart = t.selectionEnd = Math.min(pos, t.value.length);
   S.codes[cur().name] = t.value;
+  S.dirty[cur().name] = true;
   drawEditor();
   scheduleEval();
 }
@@ -882,7 +899,7 @@ async function poll() {
       drawSong();
       if (!S.dirty[cur().name]) loadEditor();
       drawUsed();
-      if (!S.reports[cur().name]) await evalSection(S.playing ? "quiet" : false);
+      if (!S.reports[cur().name]) { await refreshReport(); if (S.playing) await startAudio(); }
     } else applyState(st, false);
   } catch (_) { /* server away: try again */ }
   setTimeout(poll, 2000);
@@ -906,7 +923,7 @@ async function boot() {
   drawLibrary();
   drawUsed();
   for (const p of lib.problems || []) say(esc(p), "warn");
-  await evalSection(false);
+  await refreshReport();
   say(`ready · ${S.song.sections.length} sections · press PLAY or Ctrl+Enter`);
   requestAnimationFrame(frame);
   setTimeout(poll, 2000);

@@ -394,3 +394,21 @@ fn mcp_errors_are_reported_not_fatal() {
     }
     assert_eq!(req(s.addr, "GET", "/mcp", None, &[]).0, 405);
 }
+
+#[test]
+fn report_reads_without_writing() {
+    let s = start();
+    let (_, before) = json(s.addr, "GET", "/api/state", None);
+    let (st, r) = json(s.addr, "GET", "/api/report?section=DROP", None);
+    assert_eq!(st, 200);
+    assert_eq!(r["section"], "drop");
+    assert_eq!(r["parts"].as_array().unwrap().len(), 6);
+    let (_, after) = json(s.addr, "GET", "/api/state", None);
+    assert_eq!(before["version"], after["version"]);
+    assert_eq!(json(s.addr, "GET", "/api/report?section=nope", None).0, 404);
+    assert_eq!(json(s.addr, "GET", "/api/report", None).0, 404);
+    assert_eq!(
+        json(s.addr, "GET", "/api/report?section=%00%ff", None).0,
+        404
+    );
+}

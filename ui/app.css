@@ -1,3 +1,4 @@
+*{scrollbar-color:#3a3352 transparent;scrollbar-width:thin}
 :root{
   --bg:#0c0a13; --panel:#171424; --panel2:#1e1a2e; --line:#2c2742;
   --text:#e9e4f7; --mute:#9a92b5; --dim:#6d6689;
@@ -74,7 +75,8 @@ button.word:hover{outline:1px solid var(--mute)}
 .word small{display:block;font:9px var(--mono);color:var(--dim);line-height:1.2}
 .ed{display:flex;flex-direction:column;overflow:hidden}
 .edbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
-.files{display:flex;gap:2px;overflow:auto;flex:1;min-width:0}
+.files{position:relative;display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+.files::-webkit-scrollbar{display:none}
 .files button{min-height:28px;font:12px var(--mono);color:var(--dim);padding:4px 10px;border-radius:6px 6px 0 0;white-space:nowrap}
 .files button[aria-selected=true]{color:var(--text);background:var(--panel2)}
 .files button.dirty:after{content:" •";color:var(--amber)}

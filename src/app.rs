@@ -188,6 +188,15 @@ impl App {
                 )
             }
             ("GET", "/api/reference") => Response::json(200, &reference()),
+            ("GET", "/api/report") => {
+                // what the saved code of a section does, without changing anything
+                let song = self.song();
+                let name = req.param("section").unwrap_or_default();
+                match song.section(&name) {
+                    Some(i) => Response::json(200, &self.eval_report(&song, i)),
+                    None => Response::json(404, &json!({"error": format!("no section '{name}'")})),
+                }
+            }
             ("PUT", "/api/song") => match serde_json::from_slice::<Song>(&req.body) {
                 Ok(new) => match self.update(|s| {
                     *s = new;

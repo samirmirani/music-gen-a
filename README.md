@@ -1,9 +1,105 @@
-# App (Rust, std only)
+# MUSIC·GEN
 
-A hello-world HTTP service: `GET /` answers 200 on port 8080.
+A live-coded EDM generator. Everything that plays comes out of a small
+pattern language modelled on [Tidal Cycles](https://tidalcycles.org): drums,
+bass, melodies pulled from MIDI files, and vocals cut from recordings by
+their words. You write and shape it in a console in your browser; an AI agent
+can do the same through MCP.
 
-    cargo run     # serve
-    cargo test    # tests
+```
+cargo run --release -- demo-library library   # optional: demo MIDI, a test voice, a sample
+cargo run --release                           # then open http://localhost:8080
+```
 
-`swarm.toml` configures SwarmWall; `Dockerfile` is the agent image (copy it to
-`.swarm/Dockerfile`, see docs/new-repo.md).
+## The console
+
+- **Code** (middle): one file per section. Each part is a line
+  `dN $ ...`; press **Ctrl+Enter** to play the section, **Ctrl+.** to stop.
+  The lights beside each part show its 16 steps, with the playhead.
+- **Inspector** (right): the part under the cursor. Its knobs (reverb,
+  delay, stutter, drive, gain, filter) write `# name value` back into the line.
+  For a vocal part it shows the words it uses and the auto-tune key.
+- **Library** (left): your recordings (search their words, pick a phrase,
+  insert it), MIDI files (pick bars and a track, listen, insert) and samples.
+- **Song** (bottom): the sections in order, sized by bars. Click one to edit
+  it, `+` to add one, `−`/`+`/`×` to resize or remove the selected one.
+- **Transport**: PLAY loops the current section; with LOOP off it plays the
+  song on from there. Click the BPM to change the tempo. **Render WAV**
+  downloads the whole song.
+
+## The language
+
+```haskell
+-- a comment
+d1 $ s "bd*4" # gain 1.1                         -- kick on every beat
+d2 $ s "~ cp ~ cp" # verb 0.2                    -- clap on 2 and 4
+d3 $ every 4 (fast 2) $ s "hh*8"                 -- hats, doubled every 4th bar
+d4 $ note "a2 ~ a2 [c3 e3]" # s "bass" # lpf (range 300 2400 sine)
+d5 $ phrase "toccata:3-4" # s "supersaw"         -- bars 3-4 of a MIDI file, looped
+d6 $ vox "rice:'we choose' ~ ~ rice:'the moon'"  -- words from a recording
+  # tune "a minor" # stutter 4 # verb 0.4        -- an indented line continues the part
+```
+
+Mini-notation (inside the quotes): `a b` sequence, `~` rest, `[a b]` group,
+`<a b>` one per cycle, `a, b` together, `a*2` `a/2` speed, `a(3,8)` euclid,
+`a!3` repeat, `a@3` weight, `a _` hold, `a?` sometimes. One cycle is one bar.
+
+Sounds: drums `bd sn cp hh oh rim lt mt ht cr cb` (synthesized; a sample
+folder of the same name replaces them), synths `sine tri saw square
+supersaw pluck bass`, and any sample folder in your library.
+
+Functions: `s note n phrase vox gain lpf hpf resonance verb delay delaytime
+delayfb pan speed stutter shape attack release legato tune fast slow every rev
+degrade stack cat fastcat range sine cosine saw isaw tri square rand`. The
+console's `/api/reference` lists each with one line of help.
+
+## Your files
+
+```
+library/
+  midi/toccata.mid           phrase "toccata:3-4"
+  vocals/rice.flac           vox "rice:'we choose'"
+  vocals/rice.words.json     [{"w": "we", "start": 412.1, "end": 412.3}, ...]
+  samples/bd/01.wav          s "bd:0" (files in name order)
+```
+
+Recordings can be WAV or FLAC. A recording needs a `.words.json` transcript
+(each word and its start and end in seconds) before `vox` can use it; making
+that automatically is not built yet.
+
+## An agent at the controls (MCP)
+
+The server speaks MCP (Streamable HTTP, JSON responses) at
+`http://localhost:8080/mcp`. For Claude Code:
+
+    claude mcp add --transport http music-gen http://localhost:8080/mcp
+
+Tools: `get_song`, `language_reference`, `list_library`, `search_words`,
+`set_section_code`, `add_section`, `remove_section`, `set_section_bars`,
+`set_tempo`, `set_key`. Changes show up live in the console, and its output
+log says what the agent did.
+
+## Commands
+
+    app [serve] [--port 8080] [--host 127.0.0.1] [--library library] [--song song.json]
+    app render [--library DIR] [--song FILE] out.wav
+    app demo-library DIR
+
+The song is saved to `song.json` on every change. The server listens on
+127.0.0.1 only unless `--host`/`HOST` says otherwise, and refuses writes from
+other web pages (cross-origin requests).
+
+## Tests
+
+    cargo test
+
+- Unit tests in each module (time, mini-notation, language, synth, MIDI,
+  library, audio, songs): table-driven, with hostile and extreme input.
+- Integration tests (`tests/api.rs`): the HTTP API and MCP over a real socket.
+- End-to-end tests (`tests/e2e.rs`): full journeys through the console in
+  headless Chromium (set `CHROME` to its path if it isn't on PATH). They fail
+  under `CI=true` when there is no browser, and are skipped with a notice
+  otherwise.
+
+`SHOTS_DIR=dir cargo test --test e2e capture_shots -- --ignored` saves
+screenshots of the console.

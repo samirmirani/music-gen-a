@@ -32,7 +32,12 @@ fn chrome() -> Option<std::path::PathBuf> {
     None
 }
 
+thread_local! {
+    static SIZE: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((1440, 900)) };
+}
+
 fn browser(w: u32, h: u32) -> Option<Browser> {
+    SIZE.with(|s| s.set((w, h)));
     let Some(path) = chrome() else {
         if std::env::var("CI").is_ok_and(|v| v == "true" || v == "1") {
             panic!("no Chromium found: end-to-end tests need it (set CHROME)");
@@ -64,10 +69,30 @@ fn browser(w: u32, h: u32) -> Option<Browser> {
 
 fn open(b: &Browser, s: &Server, hash: &str) -> Arc<Tab> {
     let tab = b.new_tab().unwrap();
+    // Size the window so the page itself gets exactly SIZE: the window's own
+    // frame takes some of it, and that differs between Chromium versions.
+    let (w, h) = SIZE.with(|s| s.get());
+    let frame = js(&tab, "[outerWidth - innerWidth, outerHeight - innerHeight]");
+    let (dx, dy) = (
+        frame[0].as_f64().unwrap_or(0.0),
+        frame[1].as_f64().unwrap_or(0.0),
+    );
+    tab.set_bounds(headless_chrome::types::Bounds::Normal {
+        left: Some(0),
+        top: Some(0),
+        width: Some(w as f64 + dx),
+        height: Some(h as f64 + dy),
+    })
+    .unwrap();
     tab.navigate_to(&format!("http://{}/{hash}", s.addr))
         .unwrap();
     tab.wait_until_navigated().unwrap();
     wait(&tab, "window.__ready === true", "the page to boot");
+    assert_eq!(
+        js(&tab, "[innerWidth, innerHeight]"),
+        json!([w, h]),
+        "page size"
+    );
     tab
 }
 
@@ -536,6 +561,24 @@ fn an_agent_change_over_mcp_shows_up_live() {
         "document.querySelectorAll('#lights .row').length === 2",
         "lights for the agent's parts",
     );
+    // regression: opening a section right after the agent changed it must not
+    // write the page's stale copy back over the agent's code
+    tool(
+        s.addr,
+        "set_section_code",
+        json!({"section": "break", "code": "-- agent break\nd1 $ s \"cp*2\""}),
+    );
+    js(
+        &tab,
+        "document.querySelector('.blk[data-sec=\"3\"]').click()",
+    );
+    wait(
+        &tab,
+        "document.getElementById('code').value.startsWith('-- agent break')",
+        "the agent's break code in the editor",
+    );
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(server_code(&s, "break"), "-- agent break\nd1 $ s \"cp*2\"");
     no_errors(&tab);
 }
 
@@ -610,4 +653,101 @@ fn a_very_long_section_name_and_many_sections_still_fit() {
         json!(true)
     );
     no_errors(&tab);
+}
+
+/// Not a check: captures the PR's screenshots into $SHOTS_DIR.
+/// `SHOTS_DIR=/work/shots SHOTS_SONG=song.json cargo test --test e2e capture_shots -- --ignored`
+#[test]
+#[ignore]
+fn capture_shots() {
+    use headless_chrome::protocol::cdp::Page::CaptureScreenshotFormatOption as Fmt;
+    let dir = std::path::PathBuf::from(std::env::var("SHOTS_DIR").expect("set SHOTS_DIR"));
+    let song: musicgen::song::Song = match std::env::var("SHOTS_SONG") {
+        Ok(p) => serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap(),
+        Err(_) => musicgen::song::Song::demo(),
+    };
+    let shot = |tab: &Tab, name: &str| {
+        std::thread::sleep(Duration::from_millis(400));
+        let (w, h) = SIZE.with(|s| s.get());
+        let clip = headless_chrome::protocol::cdp::Page::Viewport {
+            x: 0.0,
+            y: 0.0,
+            width: w as f64,
+            height: h as f64,
+            scale: 1.0,
+        };
+        let png = tab
+            .capture_screenshot(Fmt::Png, None, Some(clip), true)
+            .unwrap();
+        std::fs::write(dir.join(name), png).unwrap();
+    };
+    for (w, h, suffix) in [(1440, 900, ""), (1024, 640, "-1024")] {
+        let b = browser(w, h).expect("Chromium");
+        SIZE.with(|s| s.set((w, h)));
+        let s = start_with(song.clone());
+        let tab = open(&b, &s, "#drop:7");
+        wait(
+            &tab,
+            "document.querySelectorAll('#insp .word.pick').length > 0",
+            "the inspector",
+        );
+        shot(&tab, &format!("after{suffix}.png"));
+        if !suffix.is_empty() {
+            continue;
+        }
+        tab.find_element("#play").unwrap().click().unwrap();
+        wait(
+            &tab,
+            "document.querySelectorAll('#lights i.now').length > 0",
+            "playing",
+        );
+        std::thread::sleep(Duration::from_millis(1500));
+        shot(&tab, "playing.png");
+        tab.find_element("#stop").unwrap().click().unwrap();
+        let k = tab.find_element(".knob[data-param=verb]").unwrap();
+        k.focus().unwrap();
+        for _ in 0..4 {
+            tab.press_key("ArrowUp").unwrap();
+        }
+        shot(&tab, "knob.png");
+        tab.find_element("#search").unwrap().click().unwrap();
+        tab.type_str("ready").unwrap();
+        tab.find_element("#items .item").unwrap().click().unwrap();
+        js(&tab, "[...document.querySelectorAll('#items .more .word')].find(w => w.textContent === 'ready').click()");
+        js(&tab, "(() => { const w = [...document.querySelectorAll('#items .more .word')].find(w => w.textContent === 'sing'); w.dispatchEvent(new MouseEvent('click', {bubbles: true, shiftKey: true})); return true; })()");
+        shot(&tab, "library-words.png");
+        js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'insert as a part').click()");
+        set_code(
+            &tab,
+            &format!(
+                "{}d8 $ s \"hh*\"\n",
+                js(&tab, "document.getElementById('code').value")
+                    .as_str()
+                    .unwrap()
+            ),
+        );
+        ctrl_enter(&tab);
+        wait(
+            &tab,
+            "document.querySelectorAll('#gutter .err').length > 0",
+            "the error",
+        );
+        shot(&tab, "error.png");
+        mcp(s.addr, 1, "initialize", json!({}));
+        tool(
+            s.addr,
+            "set_section_code",
+            json!({"section": "outro", "code": "-- OUTRO, rewritten by the agent\nd1 $ s \"bd*4\" # gain 0.9\nd2 $ every 2 (fast 2) $ s \"hh*4\" # gain 0.6\nd5 $ phrase \"demo_arps:1-2\" # s \"pluck\" # delay 0.4"}),
+        );
+        js(
+            &tab,
+            "document.querySelector('.blk[data-sec=\"4\"]').click()",
+        );
+        wait(&tab, "document.getElementById('code').value.includes('rewritten by the agent') && document.getElementById('agent').textContent.includes('MCP connected')", "the agent's change");
+        shot(&tab, "agent.png");
+        tab.find_element(".blk.add").unwrap().click().unwrap();
+        tab.find_element("#dlgname").unwrap().click().unwrap();
+        tab.type_str("chorus").unwrap();
+        shot(&tab, "add-section.png");
+    }
 }
