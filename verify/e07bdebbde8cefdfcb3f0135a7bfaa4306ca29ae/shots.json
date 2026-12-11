@@ -1,0 +1,57 @@
+{
+  "shots": [
+    {
+      "png": "before.png",
+      "screen": "main screen (today: the hello-world page)",
+      "when": "before"
+    },
+    {
+      "mock": "code",
+      "png": "after.png",
+      "screen": "main screen: live-code console, drop section, cursor on the vocal part",
+      "when": "after"
+    },
+    {
+      "mock": "code",
+      "png": "after-1024.png",
+      "screen": "main screen at 1024 x 640 (compact layout)",
+      "when": "after"
+    },
+    {
+      "png": "playing.png",
+      "screen": "main screen",
+      "step": "press PLAY: cycle counter, step playheads, strip playhead and meter move",
+      "when": "step"
+    },
+    {
+      "png": "knob.png",
+      "screen": "main screen",
+      "step": "turn the verb knob with the keyboard: line 7 gets the new # verb value",
+      "when": "step"
+    },
+    {
+      "png": "library-words.png",
+      "screen": "main screen",
+      "step": "search the library for 'ready', open the recording, pick 'ready to sing'",
+      "when": "step"
+    },
+    {
+      "png": "error.png",
+      "screen": "main screen",
+      "step": "insert the phrase, add a broken part, Ctrl+Enter: the error line is marked and explained",
+      "when": "step"
+    },
+    {
+      "png": "agent.png",
+      "screen": "main screen",
+      "step": "an agent rewrites the outro over MCP: it appears live, the pill says connected, the log says what it did",
+      "when": "step"
+    },
+    {
+      "png": "add-section.png",
+      "screen": "main screen",
+      "step": "click + on the song strip: the add-a-section dialog",
+      "when": "step"
+    }
+  ]
+}
