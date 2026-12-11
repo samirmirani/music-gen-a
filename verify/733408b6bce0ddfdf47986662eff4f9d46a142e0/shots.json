@@ -1,0 +1,99 @@
+{
+  "shots": [
+    {
+      "png": "before.png",
+      "screen": "main screen (today: the hello-world page)",
+      "when": "before"
+    },
+    {
+      "mock": "code",
+      "png": "after.png",
+      "screen": "main screen: live-code console, drop section, cursor on the vocal part",
+      "when": "after"
+    },
+    {
+      "mock": "code",
+      "png": "after-1024.png",
+      "screen": "main screen at 1024 x 640 (compact layout)",
+      "when": "after"
+    },
+    {
+      "png": "example-drop.png",
+      "screen": "main screen, the example song",
+      "step": "open the example song's drop: two Apollo voice lines from the pack, played once every 2 bars",
+      "when": "step"
+    },
+    {
+      "png": "example-break.png",
+      "screen": "main screen, the example song",
+      "step": "open the example song's break: the built-in MIDI on the pack's Steinway over the sampled pad",
+      "when": "step"
+    },
+    {
+      "png": "midi-folder.png",
+      "screen": "main screen",
+      "step": "MIDI tab: a file in a composer/piece folder, found by searching its folder name",
+      "when": "step"
+    },
+    {
+      "png": "slow-slice.png",
+      "screen": "main screen",
+      "step": "insert a 4.5 s speech slice: it goes in as slow 3 $ vox, so it plays once instead of piling up",
+      "when": "step"
+    },
+    {
+      "png": "editor-scrollbar.png",
+      "screen": "main screen",
+      "step": "a long line and an error: the editor's scrollbar sits below the last line, clear of the error mark",
+      "when": "step"
+    },
+    {
+      "png": "playing.png",
+      "screen": "main screen",
+      "step": "press PLAY: cycle counter, step playheads, strip playhead and meter move",
+      "when": "step"
+    },
+    {
+      "png": "knob.png",
+      "screen": "main screen",
+      "step": "turn the verb knob with the keyboard: the line gets the new # verb value",
+      "when": "step"
+    },
+    {
+      "png": "library-words.png",
+      "screen": "main screen",
+      "step": "search the library for 'ready', open the recording, pick 'ready to sing'",
+      "when": "step"
+    },
+    {
+      "png": "error.png",
+      "screen": "main screen",
+      "step": "add a broken part, Ctrl+Enter: the error line is marked and explained",
+      "when": "step"
+    },
+    {
+      "png": "agent.png",
+      "screen": "main screen",
+      "step": "an agent rewrites the outro over MCP: it appears live and the log says what it did",
+      "when": "step"
+    },
+    {
+      "png": "pack-instruments.png",
+      "screen": "main screen",
+      "step": "Samples tab: the pack's instruments and one-shot sets; open the piano",
+      "when": "step"
+    },
+    {
+      "png": "pack-speeches.png",
+      "screen": "main screen",
+      "step": "Vocals tab: search the pack speeches for apollo; with no transcript, pick a slice by seconds",
+      "when": "step"
+    },
+    {
+      "png": "add-section.png",
+      "screen": "main screen",
+      "step": "click + on the song strip: the add-a-section dialog",
+      "when": "step"
+    }
+  ]
+}
