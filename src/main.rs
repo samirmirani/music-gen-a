@@ -21,6 +21,7 @@ struct Opts {
     host: String,
     library: PathBuf,
     pack: Option<PathBuf>,
+    allow_hosts: Vec<String>,
     song: PathBuf,
     rest: Vec<String>,
 }
@@ -32,6 +33,12 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
         host: std::env::var("HOST").unwrap_or_else(|_| "127.0.0.1".into()),
         library: "library".into(),
         pack: musicgen::pack::default_dir(),
+        allow_hosts: std::env::var("MUSICGEN_ALLOW_HOSTS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect(),
         song: "song.json".into(),
         rest: vec![],
     };
@@ -45,6 +52,7 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
             "--library" => o.library = val("--library")?.into(),
             "--pack" => o.pack = Some(val("--pack")?.into()),
             "--no-pack" => o.pack = None,
+            "--allow-host" => o.allow_hosts.push(val("--allow-host")?),
             "--song" => o.song = val("--song")?.into(),
             "-h" | "--help" => o.cmd = "help".into(),
             s if first && !s.starts_with('-') => o.cmd = s.into(),
@@ -71,7 +79,9 @@ fn load_song(p: &Path) -> Result<Song, String> {
 const HELP: &str = "MUSIC·GEN: a live-coded EDM generator
 
   app [serve] [--port 8080] [--host 127.0.0.1] [--library library] [--song song.json]
-            [--pack assets/pack | --no-pack]
+            [--pack assets/pack | --no-pack] [--allow-host NAME]...
+        answers only for localhost, IP addresses and --allow-host names (or
+        MUSICGEN_ALLOW_HOSTS=a,b), against DNS rebinding
         open http://localhost:8080; the MCP endpoint is http://localhost:8080/mcp
   app render [--library DIR] [--song FILE] out.wav
   app demo-library DIR      write demo MIDI, a test voice and a sample into DIR
@@ -108,12 +118,14 @@ fn main() {
         })(),
         "serve" => (|| {
             let song = load_song(&o.song)?;
-            let app = Arc::new(App::new(
+            let mut app = App::new(
                 song,
                 o.library.clone(),
                 o.pack.clone(),
                 Some(o.song.clone()),
-            ));
+            );
+            app.allow_hosts = o.allow_hosts.clone();
+            let app = Arc::new(app);
             let addr = format!("{}:{}", o.host, o.port);
             let listener = std::net::TcpListener::bind(&addr)
                 .map_err(|e| format!("can't listen on {addr}: {e}"))?;

@@ -243,6 +243,9 @@ pub fn render_section(song: &Song, idx: usize, lib: &Library, max_bars: u32) -> 
 
 /// The whole song, section after section, with the last tail let ring.
 pub fn render_song(song: &Song, lib: &Library) -> Vec<f32> {
+    if song.total_bars() as f64 * song.cycle_secs() > MAX_SECS {
+        return Vec::new();
+    }
     let mut out: Vec<f32> = Vec::new();
     let mut pos = 0usize;
     for sec in &song.sections {

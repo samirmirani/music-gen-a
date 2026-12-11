@@ -428,3 +428,138 @@ fn pack_one_shots_count_as_drums() {
     assert_eq!(r["parts"][1]["kind"], "synth");
     assert_eq!(r["warnings"], json!([]));
 }
+
+#[test]
+fn dns_rebinding_is_refused_by_host() {
+    let s = start();
+    let foreign = "evil.example:8091";
+    let origin = "http://evil.example:8091";
+    // a page whose name now points here: Origin and Host match, but the name is foreign
+    let body = r#"{"section":"drop","code":"d1 $ s \"bd\""}"#;
+    let (st, _, _) = req(
+        s.addr,
+        "POST",
+        "/api/eval",
+        Some(body),
+        &[("Host", foreign), ("Origin", origin)],
+    );
+    assert_eq!(st, 421);
+    let (st, _, _) = req(
+        s.addr,
+        "POST",
+        "/mcp",
+        Some(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#),
+        &[("Host", foreign), ("Origin", origin)],
+    );
+    assert_eq!(st, 421);
+    let (st, _, _) = req(
+        s.addr,
+        "PUT",
+        "/api/song",
+        Some("{}"),
+        &[("Host", foreign), ("Origin", origin)],
+    );
+    assert_eq!(st, 421);
+    // reads too: the song and library aren't readable through a foreign name
+    for path in ["/api/state", "/api/library", "/", "/api/audio/section/0"] {
+        assert_eq!(
+            req(s.addr, "GET", path, None, &[("Host", foreign)]).0,
+            421,
+            "{path}"
+        );
+    }
+    // nothing changed
+    let (_, st) = json(s.addr, "GET", "/api/state", None);
+    assert_ne!(st["song"]["sections"][2]["code"], "d1 $ s \"bd\"");
+    // localhost and IP addresses still work, with their own Origin
+    let port = s.addr.port();
+    for host in [
+        format!("localhost:{port}"),
+        format!("127.0.0.1:{port}"),
+        format!("[::1]:{port}"),
+    ] {
+        let o = format!("http://{host}");
+        assert_eq!(
+            req(
+                s.addr,
+                "POST",
+                "/api/eval",
+                Some(body),
+                &[("Host", host.as_str()), ("Origin", o.as_str())]
+            )
+            .0,
+            200,
+            "{host}"
+        );
+        assert_eq!(
+            req(
+                s.addr,
+                "GET",
+                "/api/state",
+                None,
+                &[("Host", host.as_str())]
+            )
+            .0,
+            200,
+            "{host}"
+        );
+    }
+}
+
+#[test]
+fn allowed_host_names_are_answered() {
+    let s = start_with_hosts(&["music.lan"]);
+    let (st, _, _) = req(
+        s.addr,
+        "GET",
+        "/api/state",
+        None,
+        &[("Host", "music.lan:8080")],
+    );
+    assert_eq!(st, 200);
+    let (st, _, _) = req(
+        s.addr,
+        "POST",
+        "/api/eval",
+        Some(r#"{"section":"drop","code":""}"#),
+        &[
+            ("Host", "music.lan:8080"),
+            ("Origin", "http://music.lan:8080"),
+        ],
+    );
+    assert_eq!(st, 200);
+    assert_eq!(
+        req(s.addr, "GET", "/api/state", None, &[("Host", "other.lan")]).0,
+        421
+    );
+}
+
+#[test]
+fn mcp_answers_a_supported_protocol_version_and_long_songs_are_refused() {
+    let s = start();
+    let r = mcp(
+        s.addr,
+        1,
+        "initialize",
+        json!({"protocolVersion": "1999-01-01"}),
+    );
+    assert_eq!(r["result"]["protocolVersion"], musicgen::mcp::PROTOCOL);
+    let r = mcp(
+        s.addr,
+        2,
+        "initialize",
+        json!({"protocolVersion": "2024-11-05"}),
+    );
+    assert_eq!(r["result"]["protocolVersion"], "2024-11-05");
+    // 4 x 256 bars at 40 bpm is about 102 minutes: refused, not rendered
+    let (_, st) = json(s.addr, "GET", "/api/state", None);
+    let mut song = st["song"].clone();
+    song["bpm"] = json!(40);
+    song["sections"] = json!((0..4)
+        .map(|i| json!({"name": format!("s{i}"), "bars": 256, "code": ""}))
+        .collect::<Vec<_>>());
+    assert_eq!(json(s.addr, "PUT", "/api/song", Some(&song)).0, 200);
+    let (st, _, b) = req(s.addr, "GET", "/api/audio/song", None, &[]);
+    assert_eq!(st, 422);
+    assert!(String::from_utf8_lossy(&b).contains("limited to 30 minutes"));
+}

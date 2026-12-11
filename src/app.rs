@@ -27,6 +27,8 @@ pub struct App {
     /// The built-in sound pack, read along with your library.
     pub pack_dir: Option<PathBuf>,
     pub song_path: Option<PathBuf>,
+    /// Host names allowed besides localhost and IP addresses (see [`host_allowed`]).
+    pub allow_hosts: Vec<String>,
     pub log: Mutex<VecDeque<Value>>,
     pub agent_seen: Mutex<Option<(Instant, String)>>,
 }
@@ -50,6 +52,7 @@ impl App {
             lib_dir,
             pack_dir,
             song_path,
+            allow_hosts: Vec::new(),
             log: Mutex::new(VecDeque::new()),
             agent_seen: Mutex::new(None),
         }
@@ -175,6 +178,13 @@ impl App {
     pub fn route(&self, req: &Request) -> Response {
         let m = req.method.as_str();
         let p = req.path.as_str();
+        if !host_allowed(req.header("host"), &self.allow_hosts) {
+            eprintln!(
+                "refused a request for Host {:?}: start with --allow-host NAME to allow it",
+                req.header("host").unwrap_or("")
+            );
+            return Response::text(421, "this server only answers for localhost, IP addresses and names given with --allow-host");
+        }
         if m != "GET" && m != "HEAD" && !Self::same_origin(req) {
             return Response::text(403, "cross-origin requests are not allowed");
         }
@@ -252,6 +262,18 @@ impl App {
             }
             ("GET", "/api/audio/song") => {
                 let song = self.song();
+                // a 1024-bar song at 40 bpm would need gigabytes in memory
+                let secs = song.total_bars() as f64 * song.cycle_secs();
+                if secs > render::MAX_SECS {
+                    return Response::text(
+                        422,
+                        &format!(
+                            "the song is {:.0} minutes long; rendering is limited to {:.0} minutes",
+                            secs / 60.0,
+                            render::MAX_SECS / 60.0
+                        ),
+                    );
+                }
                 let x = render::render_song(&song, &self.lib());
                 Response::new(200, "audio/wav", wav_bytes(&x, SR)).with_header(
                     "Content-Disposition",
@@ -377,4 +399,89 @@ pub fn reference() -> Value {
         "mini_notation": "\"a b\" sequence · \"~\" rest · \"[a b]\" group · \"<a b>\" one per cycle · \"a, b\" together · \"a*2\" faster · \"a/2\" slower · \"a(3,8)\" euclid · \"a!3\" repeat · \"a@3\" longer · \"a?\" sometimes",
         "statements": "Each part is a line `dN $ expression` (d1 to d16); indented lines continue it. `--` starts a comment. `#` adds controls: s \"bd*4\" # gain 1.2. `$` applies a function to everything after it: every 4 (fast 2) $ s \"hh*8\".",
     })
+}
+
+/// Guards against DNS rebinding: a web page on a name that has been pointed
+/// at this machine would pass a plain same-origin check. Only `localhost`,
+/// IP addresses (any port) and names in `allow` are answered. A missing Host
+/// header is refused.
+pub fn host_allowed(host: Option<&str>, allow: &[String]) -> bool {
+    let Some(h) = host.map(str::trim) else {
+        return false;
+    };
+    if h.is_empty() || h.len() > 255 {
+        return false;
+    }
+    // split off the port: "[::1]:8080", "127.0.0.1:8080", "localhost"
+    let name = if let Some(rest) = h.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((ip, tail))
+                if tail.is_empty()
+                    || tail.strip_prefix(':').is_some_and(|p| {
+                        !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())
+                    }) =>
+            {
+                return ip.parse::<std::net::Ipv6Addr>().is_ok();
+            }
+            _ => return false,
+        }
+    } else {
+        match h.rsplit_once(':') {
+            Some((n, p)) if !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) => n,
+            Some(_) => return false,
+            None => h,
+        }
+    };
+    let name = name.to_ascii_lowercase();
+    name == "localhost"
+        || name.parse::<std::net::Ipv4Addr>().is_ok()
+        || allow.iter().any(|a| a.eq_ignore_ascii_case(&name))
+}
+
+#[cfg(test)]
+mod host_tests {
+    use super::host_allowed;
+
+    #[test]
+    fn host_table() {
+        let allow = vec!["music.lan".to_string()];
+        let ok = [
+            "localhost",
+            "localhost:8080",
+            "LOCALHOST:1",
+            "127.0.0.1",
+            "127.0.0.1:8080",
+            "192.168.1.20:80",
+            "[::1]",
+            "[::1]:8080",
+            "music.lan:8080",
+            "Music.LAN",
+        ];
+        for h in ok {
+            assert!(host_allowed(Some(h), &allow), "{h}");
+        }
+        let bad = [
+            "evil.example:8080",
+            "evil.example",
+            "localhost.evil.example",
+            "127.0.0.1.evil.example",
+            "localhost:",
+            "localhost:80x",
+            "[::1",
+            "[::1]x",
+            "[evil]:80",
+            "",
+            " ",
+            "music.lan.evil",
+            "loc\u{0}alhost",
+            "😀",
+            "1.2.3.4.5",
+        ];
+        for h in bad {
+            assert!(!host_allowed(Some(h), &allow), "{h:?}");
+        }
+        assert!(!host_allowed(None, &allow));
+        assert!(!host_allowed(Some(&"a".repeat(300)), &allow));
+        assert!(!host_allowed(Some("music.lan"), &[]));
+    }
 }

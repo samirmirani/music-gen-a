@@ -9,6 +9,8 @@ use crate::song::check_name;
 use serde_json::{json, Value};
 
 pub const PROTOCOL: &str = "2025-06-18";
+/// Protocol versions this server can answer in.
+pub const SUPPORTED: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 
 fn tools() -> Value {
     let s = |d: &str| json!({"type": "string", "description": d});
@@ -59,9 +61,11 @@ pub fn handle(app: &App, body: &[u8]) -> Response {
     let params = req.get("params").cloned().unwrap_or(json!({}));
     let result = match method {
         "initialize" => {
+            // answer with the client's version when we speak it, else ours
             let v = params
                 .get("protocolVersion")
                 .and_then(Value::as_str)
+                .filter(|v| SUPPORTED.contains(v))
                 .unwrap_or(PROTOCOL)
                 .to_string();
             app.note_agent("initialize", "agent connected".into());

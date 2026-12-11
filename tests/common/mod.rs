@@ -21,6 +21,14 @@ pub struct Server {
 }
 
 pub fn start_with(song: Song) -> Server {
+    start_full(song, &[])
+}
+
+pub fn start_with_hosts(hosts: &[&str]) -> Server {
+    start_full(Song::demo(), hosts)
+}
+
+fn start_full(song: Song, hosts: &[&str]) -> Server {
     let dir = std::env::temp_dir().join(format!(
         "mg-it-{}-{}",
         std::process::id(),
@@ -28,12 +36,14 @@ pub fn start_with(song: Song) -> Server {
     ));
     let _ = std::fs::remove_dir_all(&dir);
     demo_library(&dir.join("library")).unwrap();
-    let app = Arc::new(App::new(
+    let mut app = App::new(
         song,
         dir.join("library"),
         musicgen::pack::default_dir(),
         Some(dir.join("song.json")),
-    ));
+    );
+    app.allow_hosts = hosts.iter().map(|h| h.to_string()).collect();
+    let app = Arc::new(app);
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = l.local_addr().unwrap();
     let a = app.clone();
@@ -56,7 +66,10 @@ pub fn req(
 ) -> (u16, String, Vec<u8>) {
     let mut s = TcpStream::connect(addr).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
-    let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {addr}\r\n");
+    let mut head = format!("{method} {path} HTTP/1.1\r\n");
+    if !extra.iter().any(|(k, _)| k.eq_ignore_ascii_case("host")) {
+        head.push_str(&format!("Host: {addr}\r\n"));
+    }
     for (k, v) in extra {
         head.push_str(&format!("{k}: {v}\r\n"));
     }

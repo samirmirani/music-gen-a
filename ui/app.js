@@ -212,9 +212,10 @@ function drawEditor() {
   $("gutter").innerHTML = lines.map((_, i) => `<div class="${bad.has(i + 1) ? "err" : ""}">${i + 1}</div>`).join("");
   const lh = 24;
   const h = Math.max(lines.length * lh, 10);
-  t.style.height = h + "px";
+  // room under the last line for the horizontal scrollbar, so it never covers code
+  t.style.height = h + 14 + "px";
   $("hl").style.height = h + "px";
-  t.parentElement.style.height = h + "px";
+  t.parentElement.style.height = h + 14 + "px";
   drawLights();
   drawInspector();
 }
