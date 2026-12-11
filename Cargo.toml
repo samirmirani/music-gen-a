@@ -2,5 +2,28 @@
 name = "app"
 version = "0.1.0"
 edition = "2021"
+description = "MUSIC·GEN: a live-coded EDM generator with a Tidal-style pattern language"
+
+[lib]
+name = "musicgen"
+path = "src/lib.rs"
+
+[[bin]]
+name = "app"
+path = "src/main.rs"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+midly = "0.5"
+hound = "3.5"
+claxon = "0.4"
+
+[dev-dependencies]
+headless_chrome = "1"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev]
+opt-level = 1
