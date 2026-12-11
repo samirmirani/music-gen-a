@@ -53,7 +53,7 @@ impl<T: Clone + Send + Sync + 'static> Pattern<T> {
             .into_iter()
             .filter(Event::has_onset)
             .collect();
-        v.sort_by(|a, b| a.part.begin.cmp(&b.part.begin));
+        v.sort_by_key(|e| e.part.begin);
         v
     }
 

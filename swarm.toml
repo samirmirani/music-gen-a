@@ -8,7 +8,7 @@ web = 8080
 
 [commands]
 setup = "cargo fetch"
-dev = "cargo run"
+dev = "HOST=0.0.0.0 cargo run -- serve"
 check = "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings"
 test = "cargo test"
 gate = "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test"

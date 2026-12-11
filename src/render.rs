@@ -77,7 +77,8 @@ fn voice(c: &Ctrl, dur: f64, lib: &Library, seed: u64) -> Option<Vec<f32>> {
             }
         } else {
             let name = s.unwrap_or("tri");
-            let note = num(c, "note").unwrap_or(60.0) + if c.contains_key("note") { 0.0 } else { n };
+            let note =
+                num(c, "note").unwrap_or(60.0) + if c.contains_key("note") { 0.0 } else { n };
             let release = num(c, "release").unwrap_or(0.06).clamp(0.0, 10.0);
             let len = ((hold + release) * SR as f64) as usize;
             let mut v = synth::osc(name, tune::note_to_hz(note) as f32, len, SR, seed)?;
@@ -120,9 +121,15 @@ fn voice(c: &Ctrl, dur: f64, lib: &Library, seed: u64) -> Option<Vec<f32>> {
 
 /// Renders `cycles` cycles of the parts, starting at cycle 0, as interleaved
 /// stereo. With `wrap`, sound past the end folds back to the start, for loops.
-pub fn render_parts(parts: &[CtrlPat], cycles: u32, cycle_secs: f64, lib: &Library, wrap: bool) -> Vec<f32> {
+pub fn render_parts(
+    parts: &[CtrlPat],
+    cycles: u32,
+    cycle_secs: f64,
+    lib: &Library,
+    wrap: bool,
+) -> Vec<f32> {
     let total = cycles as f64 * cycle_secs;
-    if cycles == 0 || !(cycle_secs > 0.0) || total > MAX_SECS {
+    if cycles == 0 || cycle_secs.is_nan() || cycle_secs <= 0.0 || total > MAX_SECS {
         return Vec::new();
     }
     let len = (total * SR as f64) as usize;
@@ -138,10 +145,19 @@ pub fn render_parts(parts: &[CtrlPat], cycles: u32, cycle_secs: f64, lib: &Libra
             let c = &e.value;
             let start = (e.part.begin.to_f64() * cycle_secs * SR as f64) as usize;
             let dur = e.whole_or_part().dur().to_f64() * cycle_secs;
-            let seed = crate::pattern::hash3(pi as u64, e.part.begin.num() as u64, e.part.begin.den() as u64);
-            let Some(x) = voice(c, dur, lib, seed) else { continue };
+            let seed = crate::pattern::hash3(
+                pi as u64,
+                e.part.begin.num() as u64,
+                e.part.begin.den() as u64,
+            );
+            let Some(x) = voice(c, dur, lib, seed) else {
+                continue;
+            };
             let pan = num(c, "pan").unwrap_or(0.5).clamp(0.0, 1.0) as f32;
-            let (gl, gr) = ((pan * std::f32::consts::FRAC_PI_2).cos(), (pan * std::f32::consts::FRAC_PI_2).sin());
+            let (gl, gr) = (
+                (pan * std::f32::consts::FRAC_PI_2).cos(),
+                (pan * std::f32::consts::FRAC_PI_2).sin(),
+            );
             let verb = num(c, "verb").unwrap_or(0.0).clamp(0.0, 1.0) as f32;
             let dly = num(c, "delay").unwrap_or(0.0).clamp(0.0, 1.0) as f32;
             if let Some(t) = num(c, "delaytime") {
@@ -201,7 +217,9 @@ pub fn render_parts(parts: &[CtrlPat], cycles: u32, cycle_secs: f64, lib: &Libra
 
 /// One section, looped (it folds its tail back to its start).
 pub fn render_section(song: &Song, idx: usize, lib: &Library, max_bars: u32) -> Vec<f32> {
-    let Some(sec) = song.sections.get(idx) else { return Vec::new() };
+    let Some(sec) = song.sections.get(idx) else {
+        return Vec::new();
+    };
     let (parts, _) = eval_program(&sec.code, lib);
     let pats: Vec<_> = parts.into_iter().filter_map(|p| p.pattern).collect();
     render_parts(&pats, sec.bars.min(max_bars), song.cycle_secs(), lib, true)
@@ -289,7 +307,11 @@ mod tests {
     #[test]
     fn unknown_sounds_are_reported() {
         let lib = Library::default();
-        let u = unknown_sounds(&[pat("s \"bd kazoo kazoo\""), pat("note \"c4\" # s \"saw\"")], 4, &lib);
+        let u = unknown_sounds(
+            &[pat("s \"bd kazoo kazoo\""), pat("note \"c4\" # s \"saw\"")],
+            4,
+            &lib,
+        );
         assert_eq!(u, vec!["kazoo".to_string()]);
     }
 

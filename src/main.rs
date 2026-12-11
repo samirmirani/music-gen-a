@@ -7,10 +7,11 @@
 //! ```
 
 use musicgen::app::App;
-use musicgen::audio::{mono_wav_bytes, wav_bytes, SR};
+use musicgen::audio::{wav_bytes, SR};
+use musicgen::demo::demo_library;
 use musicgen::library::Library;
 use musicgen::song::Song;
-use musicgen::{http, midi, render};
+use musicgen::{http, render};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -63,47 +64,6 @@ fn load_song(p: &Path) -> Result<Song, String> {
     }
 }
 
-/// Writes demo content: two MIDI phrases, a sung test voice with a
-/// transcript, and a kick sample set.
-fn demo_library(dir: &Path) -> std::io::Result<()> {
-    for d in ["midi", "vocals", "samples"] {
-        std::fs::create_dir_all(dir.join(d))?;
-    }
-    let arp: Vec<(u8, f64, f64)> = (0..32).map(|i| ([57u8, 60, 64, 69, 53, 57, 60, 65][(i % 8) as usize] + if i >= 16 { 12 } else { 0 }, i as f64 * 0.5, 0.4)).collect();
-    let chords: Vec<(u8, f64, f64)> = [[57u8, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]
-        .iter()
-        .enumerate()
-        .flat_map(|(b, c)| c.iter().map(move |k| (*k, b as f64 * 4.0, 4.0)))
-        .collect();
-    std::fs::write(dir.join("midi/demo_arps.mid"), midi::write_simple(&[("arp", arp), ("chords", chords)], 96))?;
-    // a buzzy "voice": a sawtooth through two vowel formants, one note per word
-    let words = ["this", "is", "a", "demo", "voice", "ready", "to", "sing", "along"];
-    let notes = [69.3, 71.8, 72.4, 76.2, 74.0, 69.0, 67.4, 72.0, 69.0];
-    let mut x = Vec::new();
-    let mut ts = Vec::new();
-    for (i, (w, n)) in words.iter().zip(notes).enumerate() {
-        let start = x.len() as f64 / SR as f64;
-        let len = (SR as f64 * 0.42) as usize;
-        let hz = 440.0 * 2f64.powf((n - 69.0) / 12.0);
-        let mut f1 = musicgen::synth::Svf::new(700.0 + 100.0 * (i % 3) as f32, 0.8, SR);
-        let mut f2 = musicgen::synth::Svf::new(1200.0, 0.8, SR);
-        for j in 0..len {
-            let t = j as f64 / SR as f64;
-            let saw = ((t * hz).fract() * 2.0 - 1.0) as f32;
-            let env = ((j.min(len - j) as f32) / 800.0).min(1.0);
-            x.push((f1.band(saw) + 0.5 * f2.band(saw)) * env * 0.5);
-        }
-        ts.push(serde_json::json!({"w": w, "start": start, "end": x.len() as f64 / SR as f64}));
-        x.extend(std::iter::repeat_n(0.0, (SR as f64 * 0.12) as usize));
-    }
-    std::fs::write(dir.join("vocals/demo_voice.wav"), mono_wav_bytes(&x, SR))?;
-    std::fs::write(dir.join("vocals/demo_voice.words.json"), serde_json::to_string_pretty(&ts)?)?;
-    std::fs::create_dir_all(dir.join("samples/thump"))?;
-    let kick = musicgen::synth::drum("bd", 3, SR, 1).unwrap_or_default();
-    std::fs::write(dir.join("samples/thump/01.wav"), mono_wav_bytes(&kick, SR))?;
-    Ok(())
-}
-
 const HELP: &str = "MUSIC·GEN: a live-coded EDM generator
 
   app [serve] [--port 8080] [--host 127.0.0.1] [--library library] [--song song.json]
@@ -127,7 +87,9 @@ fn main() {
             Ok(())
         }
         "demo-library" => match o.rest.first() {
-            Some(d) => demo_library(Path::new(d)).map_err(|e| e.to_string()).map(|_| println!("wrote a demo library to {d}")),
+            Some(d) => demo_library(Path::new(d))
+                .map_err(|e| e.to_string())
+                .map(|_| println!("wrote a demo library to {d}")),
             None => Err("demo-library needs a folder".into()),
         },
         "render" => (|| {
@@ -143,9 +105,14 @@ fn main() {
             let song = load_song(&o.song)?;
             let app = Arc::new(App::new(song, o.library.clone(), Some(o.song.clone())));
             let addr = format!("{}:{}", o.host, o.port);
-            let listener = std::net::TcpListener::bind(&addr).map_err(|e| format!("can't listen on {addr}: {e}"))?;
-            println!("listening on :{} (open http://localhost:{}; MCP at /mcp)", o.port, o.port);
-            let handler: Arc<dyn Fn(&http::Request) -> http::Response + Send + Sync> = Arc::new(move |r| app.route(r));
+            let listener = std::net::TcpListener::bind(&addr)
+                .map_err(|e| format!("can't listen on {addr}: {e}"))?;
+            println!(
+                "listening on :{} (open http://localhost:{}; MCP at /mcp)",
+                o.port, o.port
+            );
+            let handler: Arc<dyn Fn(&http::Request) -> http::Response + Send + Sync> =
+                Arc::new(move |r| app.route(r));
             http::serve(listener, handler);
             Ok(())
         })(),
@@ -170,7 +137,10 @@ mod tests {
         let o = parse_args(&s(&[])).unwrap();
         assert_eq!(o.cmd, "serve");
         let o = parse_args(&s(&["render", "--song", "a.json", "out.wav"])).unwrap();
-        assert_eq!((o.cmd.as_str(), o.song.to_str().unwrap(), o.rest[0].as_str()), ("render", "a.json", "out.wav"));
+        assert_eq!(
+            (o.cmd.as_str(), o.song.to_str().unwrap(), o.rest[0].as_str()),
+            ("render", "a.json", "out.wav")
+        );
         assert!(parse_args(&s(&["--port"])).is_err());
         assert!(parse_args(&s(&["serve", "--bogus"])).is_err());
         assert_eq!(parse_args(&s(&["--help"])).unwrap().cmd, "help");
@@ -192,7 +162,10 @@ mod tests {
 
     #[test]
     fn missing_song_file_means_the_demo() {
-        assert_eq!(load_song(Path::new("/no/such/song.json")).unwrap(), Song::demo());
+        assert_eq!(
+            load_song(Path::new("/no/such/song.json")).unwrap(),
+            Song::demo()
+        );
         let p = std::env::temp_dir().join(format!("mg-bad-{}.json", std::process::id()));
         std::fs::write(&p, "{").unwrap();
         assert!(load_song(&p).is_err());

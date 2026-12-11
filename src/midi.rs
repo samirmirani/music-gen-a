@@ -58,9 +58,15 @@ pub fn parse(bytes: &[u8]) -> Result<MidiSong, String> {
             t = t.saturating_add(ev.delta.as_int() as u64);
             match ev.kind {
                 TrackEventKind::Meta(MetaMessage::TrackName(n)) if name.is_empty() => {
-                    name = String::from_utf8_lossy(n).chars().filter(|c| !c.is_control()).take(80).collect();
+                    name = String::from_utf8_lossy(n)
+                        .chars()
+                        .filter(|c| !c.is_control())
+                        .take(80)
+                        .collect();
                 }
-                TrackEventKind::Meta(MetaMessage::TimeSignature(num, den_pow, _, _)) if !ts_seen => {
+                TrackEventKind::Meta(MetaMessage::TimeSignature(num, den_pow, _, _))
+                    if !ts_seen =>
+                {
                     ts_seen = true;
                     if num > 0 && den_pow <= 6 {
                         // num beats of (4 / 2^den_pow) quarters each
@@ -73,7 +79,9 @@ pub fn parse(bytes: &[u8]) -> Result<MidiSong, String> {
                 TrackEventKind::Midi { channel, message } => {
                     let ch = channel.as_int();
                     let (key, vel, on) = match message {
-                        MidiMessage::NoteOn { key, vel } => (key.as_int(), vel.as_int(), vel.as_int() > 0),
+                        MidiMessage::NoteOn { key, vel } => {
+                            (key.as_int(), vel.as_int(), vel.as_int() > 0)
+                        }
                         MidiMessage::NoteOff { key, vel } => (key.as_int(), vel.as_int(), false),
                         _ => continue,
                     };
@@ -114,7 +122,11 @@ pub fn parse(bytes: &[u8]) -> Result<MidiSong, String> {
         map.insert(ti, index);
         tracks.push(TrackInfo {
             index,
-            name: if name.is_empty() { format!("track {index}") } else { name.clone() },
+            name: if name.is_empty() {
+                format!("track {index}")
+            } else {
+                name.clone()
+            },
             notes: ns.len(),
             drums,
         });
@@ -140,13 +152,24 @@ pub fn parse(bytes: &[u8]) -> Result<MidiSong, String> {
 impl MidiSong {
     /// The busiest track that isn't drums (or the busiest of all).
     pub fn main_track(&self) -> Option<usize> {
-        let pick = |drums_ok: bool| self.tracks.iter().filter(|t| drums_ok || !t.drums).max_by_key(|t| t.notes).map(|t| t.index);
+        let pick = |drums_ok: bool| {
+            self.tracks
+                .iter()
+                .filter(|t| drums_ok || !t.drums)
+                .max_by_key(|t| t.notes)
+                .map(|t| t.index)
+        };
         pick(false).or_else(|| pick(true))
     }
 
     /// Notes of bars `from..=to` (1-based) on `track`, in cycles from the
     /// phrase start; notes are cut at the phrase end.
-    pub fn phrase(&self, from: u32, to: u32, track: Option<usize>) -> Result<Vec<PhraseNote>, String> {
+    pub fn phrase(
+        &self,
+        from: u32,
+        to: u32,
+        track: Option<usize>,
+    ) -> Result<Vec<PhraseNote>, String> {
         if from == 0 || to < from {
             return Err("bars count from 1".into());
         }
@@ -155,14 +178,23 @@ impl MidiSong {
         }
         let track = match track {
             Some(t) if self.tracks.iter().any(|x| x.index == t) => t,
-            Some(t) => return Err(format!("no track {t}: this file has {} tracks with notes", self.tracks.len())),
+            Some(t) => {
+                return Err(format!(
+                    "no track {t}: this file has {} tracks with notes",
+                    self.tracks.len()
+                ))
+            }
             None => self.main_track().ok_or("this file has no notes")?,
         };
         let b0 = (from as u64 - 1) * self.ticks_per_bar;
         let b1 = to as u64 * self.ticks_per_bar;
         let tpb = self.ticks_per_bar as i128;
         let mut out = Vec::new();
-        for n in self.notes.iter().filter(|n| n.track == track && n.start >= b0 && n.start < b1) {
+        for n in self
+            .notes
+            .iter()
+            .filter(|n| n.track == track && n.start >= b0 && n.start < b1)
+        {
             let end = (n.start + n.dur).min(b1);
             out.push(PhraseNote {
                 start: Frac::new((n.start - b0) as i128, tpb),
@@ -181,10 +213,16 @@ impl MidiSong {
 /// Writes a minimal type-1 MIDI file: one track per entry of
 /// `(name, notes as (key, start, dur) in quarter notes)`. Used for demo
 /// content and tests.
-pub fn write_simple(tracks: &[(&str, Vec<(u8, f64, f64)>)], tpq: u16) -> Vec<u8> {
+/// A track for [`write_simple`]: its name and notes as (key, start, length) in quarter notes.
+pub type SimpleTrack<'a> = (&'a str, Vec<(u8, f64, f64)>);
+
+pub fn write_simple(tracks: &[SimpleTrack], tpq: u16) -> Vec<u8> {
     use midly::num::{u15, u28, u4, u7};
     use midly::{Format, Header, TrackEvent};
-    let mut smf = Smf::new(Header::new(Format::Parallel, Timing::Metrical(u15::new(tpq))));
+    let mut smf = Smf::new(Header::new(
+        Format::Parallel,
+        Timing::Metrical(u15::new(tpq)),
+    ));
     for (ti, (name, notes)) in tracks.iter().enumerate() {
         let mut evs: Vec<(u64, bool, u8)> = Vec::new();
         for (k, s, d) in notes {
@@ -203,9 +241,15 @@ pub fn write_simple(tracks: &[(&str, Vec<(u8, f64, f64)>)], tpq: u16) -> Vec<u8>
         let mut last = 0;
         for (t, on, k) in evs {
             let msg = if on {
-                MidiMessage::NoteOn { key: u7::new(k), vel: u7::new(100) }
+                MidiMessage::NoteOn {
+                    key: u7::new(k),
+                    vel: u7::new(100),
+                }
             } else {
-                MidiMessage::NoteOff { key: u7::new(k), vel: u7::new(0) }
+                MidiMessage::NoteOff {
+                    key: u7::new(k),
+                    vel: u7::new(0),
+                }
             };
             tr.push(TrackEvent {
                 delta: u28::new((t - last) as u32),
@@ -232,7 +276,9 @@ mod tests {
     use super::*;
 
     fn song() -> MidiSong {
-        let melody: Vec<(u8, f64, f64)> = (0..16).map(|i| (60 + (i % 5) as u8, i as f64, 0.5)).collect();
+        let melody: Vec<(u8, f64, f64)> = (0..16)
+            .map(|i| (60 + (i % 5) as u8, i as f64, 0.5))
+            .collect();
         let bass = vec![(36, 0.0, 4.0), (38, 4.0, 4.0), (40, 8.0, 6.0)];
         parse(&write_simple(&[("lead", melody), ("bass", bass)], 96)).unwrap()
     }
@@ -278,7 +324,13 @@ mod tests {
 
     #[test]
     fn rejects_garbage() {
-        for bytes in [&b""[..], b"MThd", b"not midi at all", &[0u8; 64], &[0xffu8; 14]] {
+        for bytes in [
+            &b""[..],
+            b"MThd",
+            b"not midi at all",
+            &[0u8; 64],
+            &[0xffu8; 14],
+        ] {
             assert!(parse(bytes).is_err());
         }
         // truncated real file

@@ -22,10 +22,17 @@ pub struct Request {
 
 impl Request {
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
     }
     pub fn param(&self, name: &str) -> Option<String> {
-        self.query.split('&').filter_map(|kv| kv.split_once('=')).find(|(k, _)| *k == name).map(|(_, v)| url_decode(v))
+        self.query
+            .split('&')
+            .filter_map(|kv| kv.split_once('='))
+            .find(|(k, _)| *k == name)
+            .map(|(_, v)| url_decode(v))
     }
 }
 
@@ -37,7 +44,8 @@ pub fn url_decode(s: &str) -> String {
         match b[i] {
             b'+' => out.push(b' '),
             b'%' if i + 2 < b.len() => {
-                match u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16) {
+                match u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16)
+                {
                     Ok(v) => {
                         out.push(v);
                         i += 2;
@@ -121,7 +129,8 @@ pub fn read_request(stream: &TcpStream) -> Result<Request, Response> {
         return Err(bad("no request line"));
     }
     let mut parts = line.split_whitespace();
-    let (Some(method), Some(target), Some(_ver)) = (parts.next(), parts.next(), parts.next()) else {
+    let (Some(method), Some(target), Some(_ver)) = (parts.next(), parts.next(), parts.next())
+    else {
         return Err(bad("malformed request line"));
     };
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
@@ -129,7 +138,10 @@ pub fn read_request(stream: &TcpStream) -> Result<Request, Response> {
     let mut total = 0;
     loop {
         let mut h = String::new();
-        let n = (&mut r).take(MAX_LINE as u64).read_line(&mut h).unwrap_or(0);
+        let n = (&mut r)
+            .take(MAX_LINE as u64)
+            .read_line(&mut h)
+            .unwrap_or(0);
         total += n;
         if n == 0 || total > MAX_HEADERS || !h.ends_with('\n') {
             return Err(bad("headers too long or cut off"));
@@ -165,7 +177,10 @@ pub fn read_request(stream: &TcpStream) -> Result<Request, Response> {
     Ok(req)
 }
 
-pub fn handle(mut stream: TcpStream, app: &(dyn Fn(&Request) -> Response + Sync)) -> std::io::Result<()> {
+pub fn handle(
+    mut stream: TcpStream,
+    app: &(dyn Fn(&Request) -> Response + Sync),
+) -> std::io::Result<()> {
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(Duration::from_secs(60)))?;
     let resp = match read_request(&stream) {
@@ -181,7 +196,10 @@ pub fn handle(mut stream: TcpStream, app: &(dyn Fn(&Request) -> Response + Sync)
 }
 
 /// Serves each connection on its own thread, so a slow client blocks nobody.
-pub fn serve(listener: TcpListener, app: std::sync::Arc<dyn Fn(&Request) -> Response + Send + Sync>) {
+pub fn serve(
+    listener: TcpListener,
+    app: std::sync::Arc<dyn Fn(&Request) -> Response + Send + Sync>,
+) {
     for stream in listener.incoming().flatten() {
         let app = app.clone();
         std::thread::spawn(move || {
@@ -231,12 +249,28 @@ mod tests {
     #[test]
     fn bodies_are_read_by_content_length() {
         let a = start();
-        let r = ask(a, b"POST /echo HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello-extra");
+        let r = ask(
+            a,
+            b"POST /echo HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello-extra",
+        );
         assert!(r.ends_with("hello"), "{r}");
-        assert!(ask(a, b"POST /echo HTTP/1.1\r\nContent-Length: 50\r\n\r\nshort").starts_with("HTTP/1.1 400"));
-        assert!(ask(a, b"POST /echo HTTP/1.1\r\nContent-Length: x\r\n\r\n").starts_with("HTTP/1.1 400"));
-        assert!(ask(a, b"POST /echo HTTP/1.1\r\nContent-Length: 99999999999\r\n\r\n").starts_with("HTTP/1.1 413"));
-        assert!(ask(a, b"POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n").starts_with("HTTP/1.1 411"));
+        assert!(
+            ask(a, b"POST /echo HTTP/1.1\r\nContent-Length: 50\r\n\r\nshort")
+                .starts_with("HTTP/1.1 400")
+        );
+        assert!(
+            ask(a, b"POST /echo HTTP/1.1\r\nContent-Length: x\r\n\r\n").starts_with("HTTP/1.1 400")
+        );
+        assert!(ask(
+            a,
+            b"POST /echo HTTP/1.1\r\nContent-Length: 99999999999\r\n\r\n"
+        )
+        .starts_with("HTTP/1.1 413"));
+        assert!(ask(
+            a,
+            b"POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+        )
+        .starts_with("HTTP/1.1 411"));
     }
 
     #[test]
@@ -255,7 +289,12 @@ mod tests {
     #[test]
     fn malformed_and_silent_clients_get_400_not_a_hang() {
         let a = start();
-        for raw in [&b""[..], b"GET\r\n\r\n", b"GET / HTTP/1.1\r\nnocolon\r\n\r\n", b"GET / HTTP/1.1\r\n"] {
+        for raw in [
+            &b""[..],
+            b"GET\r\n\r\n",
+            b"GET / HTTP/1.1\r\nnocolon\r\n\r\n",
+            b"GET / HTTP/1.1\r\n",
+        ] {
             assert!(ask(a, raw).starts_with("HTTP/1.1 400"), "{raw:?}");
         }
     }
@@ -276,11 +315,26 @@ mod tests {
 
     #[test]
     fn url_decoding() {
-        let cases = [("a+b", "a b"), ("%41%42", "AB"), ("%", "%"), ("%4", "%4"), ("%zz", "%zz"), ("%E2%9C%93", "✓"), ("%ff", "\u{fffd}"), ("", "")];
+        let cases = [
+            ("a+b", "a b"),
+            ("%41%42", "AB"),
+            ("%", "%"),
+            ("%4", "%4"),
+            ("%zz", "%zz"),
+            ("%E2%9C%93", "✓"),
+            ("%ff", "\u{fffd}"),
+            ("", ""),
+        ];
         for (i, o) in cases {
             assert_eq!(url_decode(i), o, "{i}");
         }
-        let r = Request { method: "GET".into(), path: "/".into(), query: "a=1&b=x%20y&c".into(), headers: vec![], body: vec![] };
+        let r = Request {
+            method: "GET".into(),
+            path: "/".into(),
+            query: "a=1&b=x%20y&c".into(),
+            headers: vec![],
+            body: vec![],
+        };
         assert_eq!(r.param("b").as_deref(), Some("x y"));
         assert_eq!(r.param("c"), None);
         assert_eq!(r.param("z"), None);

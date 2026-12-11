@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUSIC·GEN</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo" aria-label="MUSIC GEN"><b>MUSIC</b>·<i>GEN</i></div>
+  <div class="song" id="songinfo">song / <em id="songname">…</em> · <span id="songbpm">…</span> bpm · <span id="songkey">…</span></div>
+  <div class="transport" role="toolbar" aria-label="Transport">
+    <button class="btn ghost" id="restart" title="Back to the start" aria-label="Back to the start">|&lt;</button>
+    <button class="btn play" id="play" aria-pressed="false">PLAY</button>
+    <button class="btn" id="stop">STOP</button>
+    <button class="btn" id="loop" aria-pressed="true" title="On: loop this section. Off: play the song from this section.">LOOP</button>
+    <span class="lcd" id="cycle" aria-live="off">CYCLE 000.0 · —</span>
+    <button class="lcd" id="bpm" title="Click to change the tempo">132.0 BPM</button>
+    <div class="meter" id="meter" aria-hidden="true"></div>
+    <a class="btn" id="render" href="/api/audio/song" download>Render WAV</a>
+    <span class="agent-pill off" id="agent" title="An AI agent can drive this song through MCP at /mcp">agent · not connected</span>
+  </div>
+</header>
+<main class="wrap">
+  <section class="panel lib" aria-label="Library">
+    <div class="tabs" role="tablist" aria-label="Library">
+      <button role="tab" id="tab-vocals" aria-selected="true" data-tab="vocals">Vocals</button>
+      <button role="tab" id="tab-midi" aria-selected="false" data-tab="midi">MIDI</button>
+      <button role="tab" id="tab-samples" aria-selected="false" data-tab="samples">Samples</button>
+    </div>
+    <input class="search" id="search" type="search" placeholder="find: words, files, sounds" aria-label="Search the library">
+    <div class="h" id="libcount">—</div>
+    <div class="items" id="items" role="list"></div>
+    <div class="h">Used in this song</div>
+    <div class="items used" id="used" role="list"></div>
+  </section>
+  <section class="panel ed" aria-label="Code">
+    <div class="edbar">
+      <div class="files" id="files" role="tablist" aria-label="Sections"></div>
+      <span class="chip cy hint">Ctrl+Enter · play</span><span class="chip hint">Ctrl+. · hush</span>
+    </div>
+    <div class="editor" id="editor">
+      <div class="gutter" id="gutter" aria-hidden="true"></div>
+      <div class="codewrap">
+        <pre class="hl code" id="hl" aria-hidden="true"></pre>
+        <textarea class="code" id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Section code"></textarea>
+      </div>
+      <div class="lights" id="lights" aria-hidden="true"></div>
+    </div>
+    <div class="out" id="out" role="log" aria-live="polite"></div>
+  </section>
+  <aside class="panel insp" id="insp" aria-label="Inspector"></aside>
+  <section class="panel arr" aria-label="Song sections">
+    <div class="h" id="arrh">Song</div>
+    <div class="arrrow" id="arr"></div>
+  </section>
+</main>
+<dialog id="dlg">
+  <form method="dialog" id="dlgform">
+    <h2 id="dlgtitle">Add a section</h2>
+    <label>Name <input id="dlgname" maxlength="24" required></label>
+    <label>Bars <input id="dlgbars" type="number" min="1" max="256" value="8" required></label>
+    <p class="err" id="dlgerr" role="alert"></p>
+    <div class="dlgbtns"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn play" id="dlgok" value="ok">Add</button></div>
+  </form>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

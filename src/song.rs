@@ -31,7 +31,9 @@ pub fn check_name(n: &str, what: &str) -> Result<(), String> {
         return Err(format!("{what} must be 1 to {MAX_NAME} characters"));
     }
     if n.chars().any(|c| c.is_control()) || n.trim() != n {
-        return Err(format!("{what} can't have control characters or leading/trailing spaces"));
+        return Err(format!(
+            "{what} can't have control characters or leading/trailing spaces"
+        ));
     }
     Ok(())
 }
@@ -47,7 +49,9 @@ impl Song {
     }
 
     pub fn section(&self, name: &str) -> Option<usize> {
-        self.sections.iter().position(|s| s.name.eq_ignore_ascii_case(name))
+        self.sections
+            .iter()
+            .position(|s| s.name.eq_ignore_ascii_case(name))
     }
 
     pub fn validate(&self) -> Result<(), String> {
@@ -68,9 +72,15 @@ impl Song {
                 return Err(format!("section '{}' must be 1 to {MAX_BARS} bars", s.name));
             }
             if s.code.len() > MAX_CODE {
-                return Err(format!("section '{}' has over {MAX_CODE} bytes of code", s.name));
+                return Err(format!(
+                    "section '{}' has over {MAX_CODE} bytes of code",
+                    s.name
+                ));
             }
-            if self.sections[..i].iter().any(|o| o.name.eq_ignore_ascii_case(&s.name)) {
+            if self.sections[..i]
+                .iter()
+                .any(|o| o.name.eq_ignore_ascii_case(&s.name))
+            {
                 return Err(format!("two sections are called '{}'", s.name));
             }
         }
@@ -92,19 +102,30 @@ impl Song {
             bpm: 132.0,
             key: "a minor".into(),
             sections: vec![
-                s("intro", 8, r#"
+                s(
+                    "intro",
+                    8,
+                    r#"
 -- INTRO: kick and a filtered pad
 d1 $ s "bd*4" # gain 1.1
 d5 $ note "<a3 f3 c4 g3>" # s "supersaw" # lpf (range 400 1600 sine) # verb 0.5 # legato 1
-"#),
-                s("build", 4, r#"
+"#,
+                ),
+                s(
+                    "build",
+                    4,
+                    r#"
 -- BUILD: everything rises
 d1 $ s "bd*4" # gain 1.1
 d3 $ s "hh*8" # gain "0.9 0.6"
 d4 $ note "a2*8" # s "bass" # lpf (range 300 3000 saw)
 d6 $ s "sn*4 sn*8" # gain (range 0.4 1 saw)
-"#),
-                s("drop", 16, r#"
+"#,
+                ),
+                s(
+                    "drop",
+                    16,
+                    r#"
 -- DROP: everything below plays in this section
 d1 $ s "bd*4" # gain 1.1
 d2 $ s "~ cp ~ cp" # verb 0.2
@@ -112,16 +133,25 @@ d3 $ s "hh*8" # gain "0.9 0.6"
 d4 $ note "a2 ~ a2 [c3 e3]" # s "bass" # lpf 900
 d5 $ note "<[a4 c5 e5 a5]*2 [f4 a4 c5 f5]*2>" # s "supersaw" # lpf 3200 # delay 0.3
 d7 $ every 4 (fast 2) $ s "rim(3,8)"
-"#),
-                s("break", 8, r#"
+"#,
+                ),
+                s(
+                    "break",
+                    8,
+                    r#"
 -- BREAK: pads and space
 d5 $ note "<a3 f3 c4 g3>" # s "supersaw" # lpf 1200 # verb 0.6 # legato 1
 d8 $ note "a5 ~ e5 ~ c5 ~ e5 ~" # s "pluck" # delay 0.4 # verb 0.3
-"#),
-                s("outro", 4, r#"
+"#,
+                ),
+                s(
+                    "outro",
+                    4,
+                    r#"
 -- OUTRO
 d1 $ s "bd*4" # gain 0.9
-"#),
+"#,
+                ),
             ],
         }
     }
@@ -142,7 +172,8 @@ mod tests {
 
     #[test]
     fn validation_table() {
-        let bad: Vec<(&str, Box<dyn Fn(&mut Song)>)> = vec![
+        type Breaker = Box<dyn Fn(&mut Song)>;
+        let bad: Vec<(&str, Breaker)> = vec![
             ("bpm low", Box::new(|s| s.bpm = 39.9)),
             ("bpm high", Box::new(|s| s.bpm = 301.0)),
             ("bpm nan", Box::new(|s| s.bpm = f64::NAN)),
@@ -153,13 +184,44 @@ mod tests {
             ("zero bars", Box::new(|s| s.sections[0].bars = 0)),
             ("too many bars", Box::new(|s| s.sections[0].bars = 257)),
             ("empty name", Box::new(|s| s.sections[0].name = "".into())),
-            ("long name", Box::new(|s| s.sections[0].name = "x".repeat(25))),
-            ("control", Box::new(|s| s.sections[0].name = "a\u{7}".into())),
+            (
+                "long name",
+                Box::new(|s| s.sections[0].name = "x".repeat(25)),
+            ),
+            (
+                "control",
+                Box::new(|s| s.sections[0].name = "a\u{7}".into()),
+            ),
             ("spaces", Box::new(|s| s.sections[0].name = " a".into())),
             ("dupe", Box::new(|s| s.sections[1].name = "INTRO".into())),
-            ("code", Box::new(|s| s.sections[0].code = "x".repeat(MAX_CODE + 1))),
-            ("total", Box::new(|s| s.sections = (0..5).map(|i| Section { name: format!("s{i}"), bars: 256, code: String::new() }).collect())),
-            ("sections", Box::new(|s| s.sections = (0..65).map(|i| Section { name: format!("s{i}"), bars: 1, code: String::new() }).collect())),
+            (
+                "code",
+                Box::new(|s| s.sections[0].code = "x".repeat(MAX_CODE + 1)),
+            ),
+            (
+                "total",
+                Box::new(|s| {
+                    s.sections = (0..5)
+                        .map(|i| Section {
+                            name: format!("s{i}"),
+                            bars: 256,
+                            code: String::new(),
+                        })
+                        .collect()
+                }),
+            ),
+            (
+                "sections",
+                Box::new(|s| {
+                    s.sections = (0..65)
+                        .map(|i| Section {
+                            name: format!("s{i}"),
+                            bars: 1,
+                            code: String::new(),
+                        })
+                        .collect()
+                }),
+            ),
             ("song name", Box::new(|s| s.name = String::new())),
         ];
         for (what, f) in bad {

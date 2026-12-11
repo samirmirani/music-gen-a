@@ -1217,7 +1217,7 @@ impl Evaluator<'_> {
                 let (fv, fp) = arg(&mut args);
                 let (pv, pp) = arg(&mut args);
                 let n = self.number(&nv, np)?;
-                if !(n >= 1.0 && n <= 1024.0 && n.fract() == 0.0) {
+                if !((1.0..=1024.0).contains(&n) && n.fract() == 0.0) {
                     return Err((np, "every needs a whole number from 1 to 1024".into()));
                 }
                 let (p, d) = self.ctrl(pv, pp)?;
@@ -1306,7 +1306,7 @@ fn split_cycles(p: CtrlPat) -> CtrlPat {
 
 fn unknown_name(name: &str) -> String {
     let names: Vec<_> = builtins().into_iter().map(|b| b.name).collect();
-    let near = names.iter().filter(|n| close(n, name)).next();
+    let near = names.iter().find(|n| close(n, name));
     match near {
         Some(n) => format!("unknown name `{name}`: did you mean `{n}`?"),
         None => format!("unknown name `{name}`"),

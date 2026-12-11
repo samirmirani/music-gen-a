@@ -10,7 +10,8 @@ const MAX_FRAMES: usize = 3600 * SR as usize;
 pub fn decode(bytes: &[u8], ext: &str) -> Result<Vec<f32>, String> {
     let (rate, channels, data) = match ext.to_ascii_lowercase().as_str() {
         "wav" => {
-            let r = hound::WavReader::new(Cursor::new(bytes)).map_err(|e| format!("bad WAV: {e}"))?;
+            let r =
+                hound::WavReader::new(Cursor::new(bytes)).map_err(|e| format!("bad WAV: {e}"))?;
             let spec = r.spec();
             if spec.channels == 0 || spec.sample_rate == 0 {
                 return Err("bad WAV header".into());
@@ -19,16 +20,21 @@ pub fn decode(bytes: &[u8], ext: &str) -> Result<Vec<f32>, String> {
                 return Err("audio longer than an hour".into());
             }
             let data: Vec<f32> = match spec.sample_format {
-                hound::SampleFormat::Float => r.into_samples::<f32>().map(|s| s.unwrap_or(0.0)).collect(),
+                hound::SampleFormat::Float => {
+                    r.into_samples::<f32>().map(|s| s.unwrap_or(0.0)).collect()
+                }
                 hound::SampleFormat::Int => {
                     let scale = 1.0 / (1u64 << (spec.bits_per_sample.clamp(1, 32) - 1)) as f32;
-                    r.into_samples::<i32>().map(|s| s.unwrap_or(0) as f32 * scale).collect()
+                    r.into_samples::<i32>()
+                        .map(|s| s.unwrap_or(0) as f32 * scale)
+                        .collect()
                 }
             };
             (spec.sample_rate, spec.channels as usize, data)
         }
         "flac" => {
-            let mut r = claxon::FlacReader::new(Cursor::new(bytes)).map_err(|e| format!("bad FLAC: {e}"))?;
+            let mut r = claxon::FlacReader::new(Cursor::new(bytes))
+                .map_err(|e| format!("bad FLAC: {e}"))?;
             let info = r.streaminfo();
             if info.channels == 0 || info.sample_rate == 0 {
                 return Err("bad FLAC header".into());
@@ -48,7 +54,10 @@ pub fn decode(bytes: &[u8], ext: &str) -> Result<Vec<f32>, String> {
         }
         other => return Err(format!("can't read .{other} audio (WAV and FLAC only)")),
     };
-    let mono: Vec<f32> = data.chunks(channels).map(|c| c.iter().sum::<f32>() / channels as f32).collect();
+    let mono: Vec<f32> = data
+        .chunks(channels)
+        .map(|c| c.iter().sum::<f32>() / channels as f32)
+        .collect();
     Ok(resample(&mono, rate, SR))
 }
 
@@ -88,7 +97,11 @@ pub fn wav_bytes(stereo: &[f32], sr: u32) -> Vec<u8> {
     out.extend_from_slice(b"data");
     out.extend_from_slice(&data_len.to_le_bytes());
     for s in stereo {
-        let v = if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 };
+        let v = if s.is_finite() {
+            s.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
         out.extend_from_slice(&((v * 32767.0) as i16).to_le_bytes());
     }
     out
@@ -106,7 +119,8 @@ pub fn mono_wav_bytes(x: &[f32], sr: u32) -> Vec<u8> {
         };
         let mut w = hound::WavWriter::new(&mut buf, spec).expect("in-memory writer");
         for s in x {
-            w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16).expect("in-memory write");
+            w.write_sample((s.clamp(-1.0, 1.0) * 32767.0) as i16)
+                .expect("in-memory write");
         }
         w.finalize().expect("in-memory finalize");
     }
@@ -149,7 +163,12 @@ mod tests {
 
     #[test]
     fn decode_refuses_garbage() {
-        for (b, e) in [(&b""[..], "wav"), (b"RIFF0000WAVE", "wav"), (b"fLaC", "flac"), (b"xx", "mp3")] {
+        for (b, e) in [
+            (&b""[..], "wav"),
+            (b"RIFF0000WAVE", "wav"),
+            (b"fLaC", "flac"),
+            (b"xx", "mp3"),
+        ] {
             assert!(decode(b, e).is_err());
         }
     }

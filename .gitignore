@@ -1,3 +1,7 @@
 /target
 .env*
 !.env.example
+# your song and your files: kept out of the repo
+/song.json
+/song.json.tmp
+/library/

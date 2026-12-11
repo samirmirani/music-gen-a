@@ -112,7 +112,7 @@ pub fn parse_node(src: &str) -> Result<Node, MiniError> {
         return p.err(format!("unexpected '{}'", p.ch_str()));
     }
     let d = n.density();
-    if !(d <= MAX_DENSITY) {
+    if d.is_nan() || d > MAX_DENSITY {
         return Err(MiniError {
             pos: 0,
             msg: format!("too many events per cycle (over {MAX_DENSITY})"),

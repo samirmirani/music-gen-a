@@ -72,7 +72,13 @@ pub struct Library {
 pub fn make_id(stem: &str) -> String {
     let mut s: String = stem
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
         .take(48)
         .collect();
     if s.is_empty() || !s.as_bytes()[0].is_ascii_alphabetic() {
@@ -82,7 +88,12 @@ pub fn make_id(stem: &str) -> String {
 }
 
 fn norm_word(w: &str) -> String {
-    w.chars().filter(|c| c.is_alphanumeric() || *c == '\'').flat_map(char::to_lowercase).collect::<String>().trim_matches('\'').to_string()
+    w.chars()
+        .filter(|c| c.is_alphanumeric() || *c == '\'')
+        .flat_map(char::to_lowercase)
+        .collect::<String>()
+        .trim_matches('\'')
+        .to_string()
 }
 
 /// Parses a transcript: a list of words, or `{"words": [...]}`. Words with
@@ -101,7 +112,13 @@ pub fn parse_words(json: &str) -> Result<Vec<Word>, String> {
     if ws.len() > MAX_WORDS {
         return Err(format!("transcript has over {MAX_WORDS} words"));
     }
-    ws.retain(|w| w.start.is_finite() && w.end.is_finite() && w.start >= 0.0 && w.end > w.start && w.end < 86_400.0);
+    ws.retain(|w| {
+        w.start.is_finite()
+            && w.end.is_finite()
+            && w.start >= 0.0
+            && w.end > w.start
+            && w.end < 86_400.0
+    });
     for w in &mut ws {
         w.w = w.w.chars().filter(|c| !c.is_control()).take(64).collect();
     }
@@ -111,12 +128,18 @@ pub fn parse_words(json: &str) -> Result<Vec<Word>, String> {
 
 /// The first run of words matching `phrase` (case and punctuation ignored).
 pub fn find_words(words: &[Word], phrase: &str) -> Option<(f64, f64)> {
-    let want: Vec<String> = phrase.split_whitespace().map(norm_word).filter(|w| !w.is_empty()).collect();
+    let want: Vec<String> = phrase
+        .split_whitespace()
+        .map(norm_word)
+        .filter(|w| !w.is_empty())
+        .collect();
     if want.is_empty() || want.len() > words.len() {
         return None;
     }
     let have: Vec<String> = words.iter().map(|w| norm_word(&w.w)).collect();
-    (0..=have.len() - want.len()).find(|&i| have[i..i + want.len()] == want[..]).map(|i| (words[i].start, words[i + want.len() - 1].end))
+    (0..=have.len() - want.len())
+        .find(|&i| have[i..i + want.len()] == want[..])
+        .map(|i| (words[i].start, words[i + want.len() - 1].end))
 }
 
 fn files(dir: &Path) -> Vec<PathBuf> {
@@ -128,7 +151,10 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 }
 
 fn ext(p: &Path) -> String {
-    p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
+    p.extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
 }
 
 fn read_small(p: &Path) -> Result<Vec<u8>, String> {
@@ -143,7 +169,12 @@ impl Library {
     /// Reads the folder. Unreadable files are listed in `problems`, never fatal.
     pub fn load(root: &Path) -> Library {
         let mut lib = Library::default();
-        let name = |p: &Path| p.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+        let name = |p: &Path| {
+            p.file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_string()
+        };
         for p in files(&root.join("midi")) {
             if !matches!(ext(&p).as_str(), "mid" | "midi") {
                 continue;
@@ -186,7 +217,10 @@ impl Library {
         }
         for p in files(&root.join("samples")) {
             if p.is_dir() {
-                let paths: Vec<PathBuf> = files(&p).into_iter().filter(|f| matches!(ext(f).as_str(), "wav" | "flac")).collect();
+                let paths: Vec<PathBuf> = files(&p)
+                    .into_iter()
+                    .filter(|f| matches!(ext(f).as_str(), "wav" | "flac"))
+                    .collect();
                 if !paths.is_empty() {
                     lib.samples.push(SampleSet {
                         name: make_id(&name(&p)),
@@ -213,13 +247,20 @@ impl Library {
         }
         let bytes = read_small(p)?;
         let a = Arc::new(audio::decode(&bytes, &ext(p))?);
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).insert(p.to_path_buf(), a.clone());
+        self.cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(p.to_path_buf(), a.clone());
         Ok(a)
     }
 
     /// The recording's audio, mono at 44.1 kHz.
     pub fn recording_audio(&self, id: &str) -> Result<Arc<Vec<f32>>, String> {
-        let r = self.vocals.iter().find(|r| r.id == id).ok_or_else(|| format!("no recording '{id}'"))?;
+        let r = self
+            .vocals
+            .iter()
+            .find(|r| r.id == id)
+            .ok_or_else(|| format!("no recording '{id}'"))?;
         self.audio(&r.path)
     }
 
@@ -249,7 +290,13 @@ fn dedupe<T>(v: &mut [T], id: impl Fn(&mut T) -> &mut String) {
 }
 
 impl Resolver for Library {
-    fn phrase(&self, name: &str, from: u32, to: u32, track: Option<usize>) -> Result<(Vec<PhraseNote>, u32), String> {
+    fn phrase(
+        &self,
+        name: &str,
+        from: u32,
+        to: u32,
+        track: Option<usize>,
+    ) -> Result<(Vec<PhraseNote>, u32), String> {
         let m = self.midi.iter().find(|m| m.id == name).ok_or_else(|| {
             let have: Vec<_> = self.midi.iter().map(|m| m.id.as_str()).take(8).collect();
             if have.is_empty() {
@@ -263,11 +310,16 @@ impl Resolver for Library {
     }
 
     fn vox(&self, rec: &str, words: &str) -> Result<(String, f64, f64), String> {
-        let r = self.vocals.iter().find(|r| r.id == rec).ok_or_else(|| format!("no recording '{rec}' in the library"))?;
+        let r = self
+            .vocals
+            .iter()
+            .find(|r| r.id == rec)
+            .ok_or_else(|| format!("no recording '{rec}' in the library"))?;
         if !r.transcribed {
             return Err(format!("'{rec}' has no transcript yet"));
         }
-        let (a, b) = find_words(&r.words, words).ok_or_else(|| format!("'{rec}' never says \"{words}\""))?;
+        let (a, b) =
+            find_words(&r.words, words).ok_or_else(|| format!("'{rec}' never says \"{words}\""))?;
         Ok((r.id.clone(), a, b))
     }
 }
@@ -277,12 +329,22 @@ mod tests {
     use super::*;
 
     fn w(w: &str, s: f64) -> Word {
-        Word { w: w.into(), start: s, end: s + 0.2 }
+        Word {
+            w: w.into(),
+            start: s,
+            end: s + 0.2,
+        }
     }
 
     #[test]
     fn ids() {
-        let cases = [("Rice Speech 1962", "rice_speech_1962"), ("1962", "x1962"), ("", "x"), ("Ünïcode", "_n_code"), ("a/b\\c", "a_b_c")];
+        let cases = [
+            ("Rice Speech 1962", "rice_speech_1962"),
+            ("1962", "x1962"),
+            ("", "x"),
+            ("Ünïcode", "_n_code"),
+            ("a/b\\c", "a_b_c"),
+        ];
         for (i, o) in cases {
             let got = make_id(i);
             if o == "_n_code" {
@@ -296,7 +358,8 @@ mod tests {
 
     #[test]
     fn transcripts_parse_both_shapes_and_drop_bad_words() {
-        let a = parse_words(r#"[{"w":"b","start":2,"end":2.5},{"w":"a","start":1,"end":1.5}]"#).unwrap();
+        let a = parse_words(r#"[{"w":"b","start":2,"end":2.5},{"w":"a","start":1,"end":1.5}]"#)
+            .unwrap();
         assert_eq!(a[0].w, "a");
         let b = parse_words(r#"{"words":[{"w":"x","start":1,"end":0.5},{"w":"y","start":-1,"end":1},{"w":"z\u0007","start":0,"end":1}]}"#).unwrap();
         assert_eq!(b.len(), 1);
@@ -308,7 +371,14 @@ mod tests {
 
     #[test]
     fn finding_words() {
-        let ws = vec![w("We", 1.0), w("choose,", 2.0), w("to", 3.0), w("go", 4.0), w("we", 5.0), w("choose", 6.0)];
+        let ws = vec![
+            w("We", 1.0),
+            w("choose,", 2.0),
+            w("to", 3.0),
+            w("go", 4.0),
+            w("we", 5.0),
+            w("choose", 6.0),
+        ];
         assert_eq!(find_words(&ws, "we choose"), Some((1.0, 2.2)));
         assert_eq!(find_words(&ws, "WE   CHOOSE!"), Some((1.0, 2.2)));
         assert_eq!(find_words(&ws, "go"), Some((4.0, 4.2)));
@@ -327,12 +397,28 @@ mod tests {
         for d in ["midi", "vocals", "samples/kick"] {
             std::fs::create_dir_all(dir.join(d)).unwrap();
         }
-        std::fs::write(dir.join("midi/Toccata.mid"), midi::write_simple(&[("lead", vec![(60, 0.0, 1.0), (62, 4.0, 1.0)])], 96)).unwrap();
+        std::fs::write(
+            dir.join("midi/Toccata.mid"),
+            midi::write_simple(&[("lead", vec![(60, 0.0, 1.0), (62, 4.0, 1.0)])], 96),
+        )
+        .unwrap();
         std::fs::write(dir.join("midi/broken.mid"), b"nope").unwrap();
-        std::fs::write(dir.join("vocals/rice.wav"), audio::mono_wav_bytes(&vec![0.1; 4410], 44100)).unwrap();
-        std::fs::write(dir.join("vocals/rice.words.json"), r#"[{"w":"we","start":0,"end":0.05},{"w":"choose","start":0.05,"end":0.1}]"#).unwrap();
+        std::fs::write(
+            dir.join("vocals/rice.wav"),
+            audio::mono_wav_bytes(&vec![0.1; 4410], 44100),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("vocals/rice.words.json"),
+            r#"[{"w":"we","start":0,"end":0.05},{"w":"choose","start":0.05,"end":0.1}]"#,
+        )
+        .unwrap();
         std::fs::write(dir.join("vocals/notes.txt"), "ignored").unwrap();
-        std::fs::write(dir.join("samples/kick/a.wav"), audio::mono_wav_bytes(&[0.5; 100], 44100)).unwrap();
+        std::fs::write(
+            dir.join("samples/kick/a.wav"),
+            audio::mono_wav_bytes(&[0.5; 100], 44100),
+        )
+        .unwrap();
         let lib = Library::load(&dir);
         assert_eq!(lib.midi.len(), 1);
         assert_eq!(lib.midi[0].id, "toccata");
@@ -340,11 +426,17 @@ mod tests {
         assert_eq!(lib.vocals[0].id, "rice");
         assert!(lib.has_sample("kick"));
         assert_eq!(lib.sample("kick", 7).unwrap().len(), 100);
-        assert_eq!(lib.vox("rice", "We Choose").unwrap(), ("rice".into(), 0.0, 0.1));
+        assert_eq!(
+            lib.vox("rice", "We Choose").unwrap(),
+            ("rice".into(), 0.0, 0.1)
+        );
         assert!(lib.vox("rice", "moon").is_err());
         assert!(lib.vox("nope", "we").is_err());
         assert_eq!(lib.phrase("toccata", 2, 2, None).unwrap().0.len(), 1);
-        assert!(lib.phrase("nope", 1, 1, None).unwrap_err().contains("toccata"));
+        assert!(lib
+            .phrase("nope", 1, 1, None)
+            .unwrap_err()
+            .contains("toccata"));
         assert_eq!(lib.recording_audio("rice").unwrap().len(), 4410);
         std::fs::remove_dir_all(&dir).unwrap();
     }

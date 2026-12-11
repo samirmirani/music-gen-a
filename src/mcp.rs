@@ -34,10 +34,18 @@ fn rpc_error(id: &Value, code: i64, msg: &str) -> Value {
 pub fn handle(app: &App, body: &[u8]) -> Response {
     let req: Value = match serde_json::from_slice(body) {
         Ok(v) => v,
-        Err(e) => return Response::json(400, &rpc_error(&Value::Null, -32700, &format!("parse error: {e}"))),
+        Err(e) => {
+            return Response::json(
+                400,
+                &rpc_error(&Value::Null, -32700, &format!("parse error: {e}")),
+            )
+        }
     };
     if req.is_array() {
-        return Response::json(400, &rpc_error(&Value::Null, -32600, "batches are not supported"));
+        return Response::json(
+            400,
+            &rpc_error(&Value::Null, -32600, "batches are not supported"),
+        );
     }
     let id = req.get("id").cloned().unwrap_or(Value::Null);
     let Some(method) = req.get("method").and_then(Value::as_str) else {
@@ -51,7 +59,11 @@ pub fn handle(app: &App, body: &[u8]) -> Response {
     let params = req.get("params").cloned().unwrap_or(json!({}));
     let result = match method {
         "initialize" => {
-            let v = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOL).to_string();
+            let v = params
+                .get("protocolVersion")
+                .and_then(Value::as_str)
+                .unwrap_or(PROTOCOL)
+                .to_string();
             app.note_agent("initialize", "agent connected".into());
             Ok(json!({
                 "protocolVersion": v,
@@ -66,9 +78,13 @@ pub fn handle(app: &App, body: &[u8]) -> Response {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or(json!({}));
             match call(app, name, &args) {
-                Ok(v) => Ok(json!({"content": [{"type": "text", "text": text_of(&v)}], "structuredContent": v, "isError": false})),
+                Ok(v) => Ok(
+                    json!({"content": [{"type": "text", "text": text_of(&v)}], "structuredContent": v, "isError": false}),
+                ),
                 Err(ToolErr::Unknown) => Err((-32602, format!("unknown tool '{name}'"))),
-                Err(ToolErr::Failed(m)) => Ok(json!({"content": [{"type": "text", "text": m}], "isError": true})),
+                Err(ToolErr::Failed(m)) => {
+                    Ok(json!({"content": [{"type": "text", "text": m}], "isError": true}))
+                }
             }
         }
         _ => Err((-32601, format!("unknown method '{method}'"))),
@@ -94,10 +110,15 @@ impl From<String> for ToolErr {
 }
 
 fn arg_str<'a>(a: &'a Value, k: &str) -> Result<&'a str, ToolErr> {
-    a.get(k).and_then(Value::as_str).ok_or_else(|| ToolErr::Failed(format!("missing text argument '{k}'")))
+    a.get(k)
+        .and_then(Value::as_str)
+        .ok_or_else(|| ToolErr::Failed(format!("missing text argument '{k}'")))
 }
 fn arg_u32(a: &Value, k: &str) -> Result<u32, ToolErr> {
-    a.get(k).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).ok_or_else(|| ToolErr::Failed(format!("missing whole-number argument '{k}'")))
+    a.get(k)
+        .and_then(Value::as_u64)
+        .and_then(|n| u32::try_from(n).ok())
+        .ok_or_else(|| ToolErr::Failed(format!("missing whole-number argument '{k}'")))
 }
 
 fn short(s: &str) -> String {
@@ -113,7 +134,8 @@ fn call(app: &App, name: &str, a: &Value) -> Result<Value, ToolErr> {
     let out = match name {
         "get_song" => {
             app.note_agent(name, "read the song".into());
-            serde_json::to_value(app.song.lock().unwrap_or_else(|e| e.into_inner()).clone()).unwrap_or(Value::Null)
+            serde_json::to_value(app.song.lock().unwrap_or_else(|e| e.into_inner()).clone())
+                .unwrap_or(Value::Null)
         }
         "language_reference" => {
             app.note_agent(name, "read the language reference".into());
@@ -188,7 +210,10 @@ fn call(app: &App, name: &str, a: &Value) -> Result<Value, ToolErr> {
             json!({"ok": true})
         }
         "set_tempo" => {
-            let bpm = a.get("bpm").and_then(Value::as_f64).ok_or_else(|| ToolErr::Failed("missing number 'bpm'".into()))?;
+            let bpm = a
+                .get("bpm")
+                .and_then(Value::as_f64)
+                .ok_or_else(|| ToolErr::Failed("missing number 'bpm'".into()))?;
             app.update(|s| {
                 s.bpm = bpm;
                 Ok(())

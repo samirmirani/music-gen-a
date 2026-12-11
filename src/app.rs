@@ -79,7 +79,9 @@ impl App {
         if let Some(p) = &self.song_path {
             let tmp = p.with_extension("json.tmp");
             let body = serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?;
-            std::fs::write(&tmp, body).and_then(|_| std::fs::rename(&tmp, p)).map_err(|e| format!("couldn't save the song: {e}"))?;
+            std::fs::write(&tmp, body)
+                .and_then(|_| std::fs::rename(&tmp, p))
+                .map_err(|e| format!("couldn't save the song: {e}"))?;
         }
         Ok(s)
     }
@@ -129,9 +131,15 @@ impl App {
     }
 
     pub fn state(&self) -> Value {
-        let agent = self.agent_seen.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let agent = self
+            .agent_seen
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let agent = match agent {
-            Some((t, tool)) => json!({"connected": t.elapsed().as_secs() < AGENT_FRESH_SECS, "last_tool": tool, "ago": t.elapsed().as_secs()}),
+            Some((t, tool)) => {
+                json!({"connected": t.elapsed().as_secs() < AGENT_FRESH_SECS, "last_tool": tool, "ago": t.elapsed().as_secs()})
+            }
             None => json!({"connected": false}),
         };
         json!({
@@ -147,7 +155,11 @@ impl App {
     fn same_origin(req: &Request) -> bool {
         match (req.header("origin"), req.header("host")) {
             (None, _) => true,
-            (Some(o), Some(h)) => o.split_once("://").map(|(_, rest)| rest.trim_end_matches('/')) == Some(h),
+            (Some(o), Some(h)) => {
+                o.split_once("://")
+                    .map(|(_, rest)| rest.trim_end_matches('/'))
+                    == Some(h)
+            }
             (Some(_), None) => false,
         }
     }
@@ -163,11 +175,17 @@ impl App {
             ("GET", "/app.js") => Response::new(200, "text/javascript; charset=utf-8", JS),
             ("GET", "/app.css") => Response::new(200, "text/css; charset=utf-8", CSS),
             ("GET", "/api/state") => Response::json(200, &self.state()),
-            ("GET", "/api/library") => Response::json(200, &serde_json::to_value(&*self.lib()).unwrap_or(Value::Null)),
+            ("GET", "/api/library") => Response::json(
+                200,
+                &serde_json::to_value(&*self.lib()).unwrap_or(Value::Null),
+            ),
             ("POST", "/api/library/reload") => {
                 let lib = Library::load(&self.lib_dir);
                 *self.lib.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(lib);
-                Response::json(200, &serde_json::to_value(&*self.lib()).unwrap_or(Value::Null))
+                Response::json(
+                    200,
+                    &serde_json::to_value(&*self.lib()).unwrap_or(Value::Null),
+                )
             }
             ("GET", "/api/reference") => Response::json(200, &reference()),
             ("PUT", "/api/song") => match serde_json::from_slice::<Song>(&req.body) {
@@ -186,10 +204,16 @@ impl App {
             ("POST", "/api/eval") => {
                 let body: Value = match serde_json::from_slice(&req.body) {
                     Ok(v) => v,
-                    Err(e) => return Response::json(400, &json!({"error": format!("bad JSON: {e}")})),
+                    Err(e) => {
+                        return Response::json(400, &json!({"error": format!("bad JSON: {e}")}))
+                    }
                 };
-                let (Some(name), Some(code)) = (body["section"].as_str(), body["code"].as_str()) else {
-                    return Response::json(400, &json!({"error": "send {\"section\": name, \"code\": text}"}));
+                let (Some(name), Some(code)) = (body["section"].as_str(), body["code"].as_str())
+                else {
+                    return Response::json(
+                        400,
+                        &json!({"error": "send {\"section\": name, \"code\": text}"}),
+                    );
                 };
                 let name = name.to_string();
                 let code = code.to_string();
@@ -212,11 +236,18 @@ impl App {
             ("GET", "/api/audio/song") => {
                 let song = self.song();
                 let x = render::render_song(&song, &self.lib());
-                Response::new(200, "audio/wav", wav_bytes(&x, SR)).with_header("Content-Disposition", &format!("attachment; filename=\"{}.wav\"", safe_file(&song.name)))
+                Response::new(200, "audio/wav", wav_bytes(&x, SR)).with_header(
+                    "Content-Disposition",
+                    &format!("attachment; filename=\"{}.wav\"", safe_file(&song.name)),
+                )
             }
             ("GET", path) if path.starts_with("/api/audio/section/") => {
                 let song = self.song();
-                let Some(i) = path["/api/audio/section/".len()..].parse::<usize>().ok().filter(|i| *i < song.sections.len()) else {
+                let Some(i) = path["/api/audio/section/".len()..]
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|i| *i < song.sections.len())
+                else {
                     return Response::text(404, "no such section");
                 };
                 let x = render::render_section(&song, i, &self.lib(), PREVIEW_BARS);
@@ -225,15 +256,33 @@ impl App {
             ("GET", "/api/audio/preview") => {
                 // one expression, for listening to library items before using them
                 let src = req.param("code").unwrap_or_default();
-                let cycles: u32 = req.param("cycles").and_then(|c| c.parse().ok()).unwrap_or(2).clamp(1, 8);
+                let cycles: u32 = req
+                    .param("cycles")
+                    .and_then(|c| c.parse().ok())
+                    .unwrap_or(2)
+                    .clamp(1, 8);
                 let lib = self.lib();
                 match dsl::eval_expr_at(&src, &*lib) {
-                    Ok(p) => Response::new(200, "audio/wav", wav_bytes(&render::render_parts(&[p], cycles, self.song().cycle_secs(), &lib, false), SR)),
+                    Ok(p) => Response::new(
+                        200,
+                        "audio/wav",
+                        wav_bytes(
+                            &render::render_parts(
+                                &[p],
+                                cycles,
+                                self.song().cycle_secs(),
+                                &lib,
+                                false,
+                            ),
+                            SR,
+                        ),
+                    ),
                     Err((_, e)) => Response::text(422, &e),
                 }
             }
             ("POST", "/mcp") => crate::mcp::handle(self, &req.body),
-            ("GET", "/mcp") => Response::text(405, "this MCP endpoint takes POSTed JSON-RPC").with_header("Allow", "POST"),
+            ("GET", "/mcp") => Response::text(405, "this MCP endpoint takes POSTed JSON-RPC")
+                .with_header("Allow", "POST"),
             ("GET", _) | ("HEAD", _) => Response::text(404, "not found"),
             _ => Response::text(404, "not found"),
         }
@@ -241,7 +290,13 @@ impl App {
 
     // --- operations shared by the API and MCP ---
 
-    pub fn add_section(&self, name: &str, bars: u32, code: &str, after: Option<&str>) -> Result<Song, String> {
+    pub fn add_section(
+        &self,
+        name: &str,
+        bars: u32,
+        code: &str,
+        after: Option<&str>,
+    ) -> Result<Song, String> {
         check_name(name, "section name")?;
         self.update(|s| {
             if s.section(name).is_some() {
@@ -251,23 +306,44 @@ impl App {
                 Some(a) => s.section(a).ok_or(format!("no section '{a}'"))? + 1,
                 None => s.sections.len(),
             };
-            s.sections.insert(at, Section { name: name.into(), bars, code: code.into() });
+            s.sections.insert(
+                at,
+                Section {
+                    name: name.into(),
+                    bars,
+                    code: code.into(),
+                },
+            );
             Ok(())
         })
     }
 
     pub fn note_agent(&self, tool: &str, summary: String) {
-        *self.agent_seen.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), tool.to_string()));
+        *self.agent_seen.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((Instant::now(), tool.to_string()));
         self.log("agent", summary);
     }
 }
 
 fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 pub fn safe_file(name: &str) -> String {
-    let s: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).take(40).collect();
+    let s: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(40)
+        .collect();
     if s.is_empty() {
         "song".into()
     } else {
