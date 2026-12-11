@@ -149,3 +149,4 @@ dialog input{background:#0a0910;border:1px solid var(--line);color:var(--text);b
   .transport{gap:6px}
   .logo{font-size:16px}
 }
+.more select{width:auto;max-width:170px}

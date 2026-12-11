@@ -769,6 +769,62 @@ fn capture_shots() {
             "the seconds inputs",
         );
         shot(&tab, "pack-speeches.png");
+        // a long speech slice goes in as `slow N $ vox …`
+        js(&tab, "(() => { const [a, b] = document.querySelectorAll('#items .more input'); a.value = '0'; b.value = '4.5'; return true; })()");
+        js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'insert as a part').click()");
+        wait(
+            &tab,
+            "document.getElementById('code').value.includes('slow 3 $ vox')",
+            "the slowed slice",
+        );
+        ctrl_enter(&tab);
+        wait(
+            &tab,
+            "document.getElementById('out').textContent.includes('ok break')",
+            "ok",
+        );
+        shot(&tab, "slow-slice.png");
+        // MIDI in composer/piece folders, found by folder
+        let p = s.dir.join("library/midi/AbtF/swallows/swallows.mid");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, musicgen::demo::demo_arps_midi()).unwrap();
+        json(s.addr, "POST", "/api/library/reload", None);
+        let tab = open(&b, &s, "#drop:2");
+        tab.find_element("#tab-midi").unwrap().click().unwrap();
+        tab.find_element("#search").unwrap().click().unwrap();
+        tab.type_str("abtf").unwrap();
+        wait(
+            &tab,
+            "document.querySelectorAll('#items .item').length === 1",
+            "the folder match",
+        );
+        tab.find_element("#items .item").unwrap().click().unwrap();
+        shot(&tab, "midi-folder.png");
+        // the editor's scrollbar sits under the last line, clear of an error
+        set_code(&tab, &format!("d1 $ s \"bd*4\"\nd2 $ note \"a2 c3 e3\" # s \"bass_808\" # lpf 900 # verb 0.2 # delay 0.1 # gain 0.9 # shape 0.3 # pan 0.4\nd3 $ s \"hh*{}\"\n", ""));
+        ctrl_enter(&tab);
+        wait(
+            &tab,
+            "document.querySelectorAll('#gutter .err').length > 0",
+            "the error",
+        );
+        shot(&tab, "editor-scrollbar.png");
+        // the example song: vocals in the drop, built-in MIDI in the break
+        let s2 = start();
+        let tab = open(&b, &s2, "#drop:8");
+        wait(
+            &tab,
+            "document.getElementById('insp').textContent.includes('picked by seconds')",
+            "the Apollo part",
+        );
+        shot(&tab, "example-drop.png");
+        let tab = open(&b, &s2, "#break:3");
+        wait(
+            &tab,
+            "document.getElementById('insp').textContent.includes('Line 3')",
+            "the MIDI part",
+        );
+        shot(&tab, "example-break.png");
     }
 }
 
