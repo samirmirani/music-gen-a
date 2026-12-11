@@ -412,3 +412,19 @@ fn report_reads_without_writing() {
         404
     );
 }
+
+#[test]
+fn pack_one_shots_count_as_drums() {
+    let s = start();
+    let (_, r) = json(
+        s.addr,
+        "POST",
+        "/api/eval",
+        Some(
+            &json!({"section": "drop", "code": "d1 $ s \"kick*4\"\nd2 $ note \"c4\" # s \"piano\""}),
+        ),
+    );
+    assert_eq!(r["parts"][0]["kind"], "drums", "{r}");
+    assert_eq!(r["parts"][1]["kind"], "synth");
+    assert_eq!(r["warnings"], json!([]));
+}

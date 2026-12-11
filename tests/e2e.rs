@@ -833,7 +833,8 @@ fn the_built_in_pack_gives_instruments_one_shots_and_speeches() {
     tab.find_element("#items .item").unwrap().click().unwrap();
     js(&tab, "(() => { const [a, b] = document.querySelectorAll('#items .more input'); a.value = '20'; b.value = '22.5'; return true; })()");
     js(&tab, "[...document.querySelectorAll('#items .more button')].find(b => b.textContent === 'insert as a part').click()");
-    wait(&tab, "document.getElementById('code').value.includes('vox \"fdr_day_of_infamy_speech_1941:20-22.5\"')", "the vox line");
+    // 2.5 s is longer than a bar at 132 bpm, so it plays once over 2 bars
+    wait(&tab, "document.getElementById('code').value.includes('slow 2 $ vox \"fdr_day_of_infamy_speech_1941:20-22.5\"')", "the vox line");
     ctrl_enter(&tab);
     wait(
         &tab,

@@ -117,7 +117,7 @@ impl App {
                                 if !vox.contains(&item) {
                                     vox.push(item);
                                 }
-                            } else if kind != "vox" && v.get("s").and_then(Val::str).is_some_and(|s| synth::DRUMS.contains(&s)) {
+                            } else if kind != "vox" && v.get("s").and_then(Val::str).is_some_and(|s| synth::DRUMS.contains(&s) || lib.has_sample(s)) {
                                 kind = "drums";
                             }
                         }

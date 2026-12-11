@@ -31,6 +31,8 @@ pub struct Word {
 pub struct MidiEntry {
     pub id: String,
     pub file: String,
+    /// The subfolder it sits in under `midi/` (e.g. a composer), or "".
+    pub folder: String,
     pub bars: u32,
     pub tracks: Vec<TrackInfo>,
     #[serde(skip)]
@@ -158,6 +160,37 @@ fn files(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// Files under `dir`, in subfolders up to `depth` deep, sorted, at most `max`.
+/// Hidden files and folders (`.DS_Store`, `.git`) are skipped; symlinked
+/// folders are not followed.
+fn files_deep(dir: &Path, depth: usize, max: usize) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((d, lvl)) = stack.pop() {
+        for p in files(&d) {
+            if p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with('.'))
+            {
+                continue;
+            }
+            let meta = match std::fs::symlink_metadata(&p) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            if meta.is_dir() {
+                if lvl < depth {
+                    stack.push((p, lvl + 1));
+                }
+            } else if out.len() < max {
+                out.push(p);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
 fn ext(p: &Path) -> String {
     p.extension()
         .and_then(|e| e.to_str())
@@ -183,7 +216,8 @@ impl Library {
                 .unwrap_or("")
                 .to_string()
         };
-        for p in files(&root.join("midi")) {
+        let midi_root = root.join("midi");
+        for p in files_deep(&midi_root, 4, 20_000) {
             if !matches!(ext(&p).as_str(), "mid" | "midi") {
                 continue;
             }
@@ -191,6 +225,11 @@ impl Library {
                 Ok(song) => lib.midi.push(MidiEntry {
                     id: make_id(p.file_stem().and_then(|s| s.to_str()).unwrap_or("")),
                     file: name(&p),
+                    folder: p
+                        .parent()
+                        .and_then(|d| d.strip_prefix(&midi_root).ok())
+                        .map(|d| d.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
                     bars: song.bars,
                     tracks: song.tracks.clone(),
                     song: Arc::new(song),
@@ -655,6 +694,51 @@ mod pack_tests {
         let r = piano.regions_for(60.0, 100)[0].sample.clone();
         assert!(lib.pack_audio(&r).unwrap().len() > 44100);
         assert!(lib.pack_audio("../../etc/passwd").is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod deep_tests {
+    use super::*;
+
+    #[test]
+    fn midi_in_subfolders_is_found_hidden_files_skipped_depth_capped() {
+        let dir = std::env::temp_dir().join(format!("mg-deep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let m = crate::midi::write_simple(&[("x", vec![(60, 0.0, 1.0)])], 96);
+        for f in [
+            "midi/top.mid",
+            "midi/AbtF/swallows/swallows.mid",
+            "midi/Anon/Easter/Easter.mid",
+            "midi/Anon/Easter/.hidden.mid",
+            "midi/.git/x.mid",
+            "midi/a/b/c/d/e/too_deep.mid",
+            "midi/Other/Easter/Easter.mid",
+        ] {
+            let p = dir.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, &m).unwrap();
+        }
+        std::fs::write(dir.join("midi/.DS_Store"), b"junk").unwrap();
+        let lib = Library::load(&dir);
+        let got: Vec<(String, String)> = lib
+            .midi
+            .iter()
+            .map(|e| (e.id.clone(), e.folder.clone()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("swallows".to_string(), "AbtF/swallows".to_string()),
+                ("easter".to_string(), "Anon/Easter".to_string()),
+                ("easter_2".to_string(), "Other/Easter".to_string()),
+                ("top".to_string(), "".to_string()),
+            ]
+        );
+        assert!(lib.problems.is_empty(), "{:?}", lib.problems);
+        assert!(files_deep(&dir.join("midi"), 4, 2).len() == 2);
+        assert!(files_deep(&dir.join("nope"), 4, 100).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

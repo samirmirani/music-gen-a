@@ -755,6 +755,7 @@ pub fn builtins() -> Vec<Builtin> {
             BK::Param("stutter"),
             "stutter 4: repeat the start of each sound 4 times"
         ),
+        b!("cut", 1, BK::Param("cut"), "cut 1: a new sound in the part stops the one before (vocals do this already; cut 0 lets them overlap)"),
         b!(
             "shape",
             1,

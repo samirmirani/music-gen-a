@@ -552,7 +552,7 @@ function snippet(rec, q) {
 function matches(item, q) {
   if (!q) return true;
   q = q.toLowerCase();
-  if ([item.id, item.name, item.file, item.title, item.category].some((x) => (x || "").toLowerCase().includes(q))) return true;
+  if ([item.id, item.name, item.file, item.title, item.category, item.folder].some((x) => (x || "").toLowerCase().includes(q))) return true;
   if (item.words) {
     const joined = item.words.map((w) => w.w.toLowerCase()).join(" ");
     return joined.includes(q);
@@ -631,7 +631,7 @@ function drawLibrary() {
       if (it.words.length) head.append(bars);
       if (it.words.length) { const s = el("div", { class: "q" }); s.innerHTML = snippet(it, q); head.append(s); }
     } else if (S.tab === "midi") {
-      head.append(el("div", { class: "t m" }), el("div", { class: "m", text: `${it.file} · ${it.bars} bars · ${it.tracks.length} track${it.tracks.length === 1 ? "" : "s"}` }));
+      head.append(el("div", { class: "t m" }), el("div", { class: "m", text: `${it.folder ? it.folder + " · " : ""}${it.bars} bars · ${it.tracks.length} track${it.tracks.length === 1 ? "" : "s"}` }));
       head.firstChild.innerHTML = hl(id, q);
     } else {
       head.append(el("div", { class: "t m" }), el("div", { class: "m", text: it.instrument ? `instrument · keys ${noteName(it.key_range[0])}–${noteName(it.key_range[1])}` : `${it.files.length} one-shot${it.files.length === 1 ? "" : "s"} · s "${it.name}:0"` }));
@@ -659,8 +659,8 @@ function details(it) {
       m.append(el("p", { class: "note", text: "No transcript yet, so pick it by seconds." }),
         el("label", {}, "from", from, "to", to, "s"),
         el("div", {},
-          el("button", { class: "chip cy", text: "listen", onclick: () => { const r = ref(); if (r) listen(r, Math.max(1, Math.ceil((+to.value - +from.value) / cycleSecs()))); else bad(); } }),
-          el("button", { class: "chip", text: "insert as a part", onclick: () => { const r = ref(); if (r) insertLine(r); else bad(); } })));
+          el("button", { class: "chip cy", text: "listen", onclick: () => { const r = ref(); if (r) { const o = once(r, +to.value - +from.value); listen(o.expr, o.cycles); } else bad(); } }),
+          el("button", { class: "chip", text: "insert as a part", onclick: () => { const r = ref(); if (r) insertLine(once(r, +to.value - +from.value).expr); else bad(); } })));
       if (it.source === "pack") m.append(el("p", { class: "note", text: "Built-in pack, public domain." }));
       return m;
     }
@@ -685,9 +685,10 @@ function details(it) {
       return `vox "${it.id}:'${words}'"`;
     };
     const r = ref();
+    const secs = S.picked.length === 2 ? it.words[S.picked[1]].end - it.words[S.picked[0]].start : 0;
     m.append(el("div", {},
-      el("button", { class: "chip cy", disabled: !r, text: "listen", onclick: () => r && listen(r, 1) }),
-      el("button", { class: "chip", disabled: !r, text: "insert as a part", onclick: () => r && insertLine(r + ` # tune "${S.song.key}"`) })));
+      el("button", { class: "chip cy", disabled: !r, text: "listen", onclick: () => { if (r) { const o = once(r, secs); listen(o.expr, o.cycles); } } }),
+      el("button", { class: "chip", disabled: !r, text: "insert as a part", onclick: () => r && insertLine(once(r, secs).expr + ` # tune "${S.song.key}"`) })));
     if (!r) m.append(el("p", { class: "note", text: "Click a word, shift-click another to pick a phrase." }));
   } else if (S.tab === "midi") {
     const from = el("input", { type: "number", min: 1, max: Math.max(1, it.bars), value: 1, "aria-label": "First bar" });
@@ -976,4 +977,11 @@ function noteName(n) {
   const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   n = Math.round(n);
   return names[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+}
+
+// A one-step pattern plays every bar. For a slice longer than a bar, slow it
+// so it plays once across as many bars as it needs, instead of piling up.
+function once(expr, secs) {
+  const cycles = Math.max(1, Math.min(64, Math.ceil((secs - 1e-6) / cycleSecs())));
+  return { expr: cycles > 1 ? `slow ${cycles} $ ${expr}` : expr, cycles };
 }

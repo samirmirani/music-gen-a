@@ -148,7 +148,11 @@ pub fn render_parts(
         let mut delay_send = vec![0f32; full];
         let mut delay_time = 3.0 / 16.0;
         let mut delay_fb = 0.45;
-        for e in p.onsets(Frac::ZERO, Frac::int(cycles as i128)) {
+        // Make every voice of this part first, so that voices sharing a cut
+        // group can stop each other before they are mixed.
+        let mut voices: Vec<(usize, Vec<f32>, &Ctrl, Option<i64>)> = Vec::new();
+        let events = p.onsets(Frac::ZERO, Frac::int(cycles as i128));
+        for e in &events {
             let c = &e.value;
             let start = (e.part.begin.to_f64() * cycle_secs * SR as f64) as usize;
             let dur = e.whole_or_part().dur().to_f64() * cycle_secs;
@@ -160,6 +164,11 @@ pub fn render_parts(
             let Some(x) = voice(c, dur, lib, seed) else {
                 continue;
             };
+            voices.push((start, x, c, cut_group(c)));
+        }
+        choke(&mut voices, if wrap { Some(len) } else { None });
+        for (start, x, c, _) in &voices {
+            let (start, c) = (*start, *c);
             let pan = num(c, "pan").unwrap_or(0.5).clamp(0.0, 1.0) as f32;
             let (gl, gr) = (
                 (pan * std::f32::consts::FRAC_PI_2).cos(),
@@ -447,5 +456,128 @@ mod pack_render_tests {
                 &lib
             ) == vec!["zzz".to_string()]
         );
+    }
+}
+
+/// The cut group of an event: vocals are group 1 unless `cut` says
+/// otherwise (`cut 0` lets them overlap); other sounds only with `cut n`.
+fn cut_group(c: &Ctrl) -> Option<i64> {
+    match num(c, "cut") {
+        Some(n) if n.round() as i64 != 0 => Some(n.round() as i64),
+        Some(_) => None,
+        None if c.contains_key("vox") => Some(1),
+        None => None,
+    }
+}
+
+/// A voice in a cut group stops, with a short fade, where the next voice of
+/// the same group starts. In a loop (`wrap` = its length) the last one stops
+/// where the first comes round again.
+fn choke(voices: &mut [(usize, Vec<f32>, &Ctrl, Option<i64>)], wrap: Option<usize>) {
+    let fade = (SR as f64 * 0.01) as usize;
+    let starts: Vec<(usize, Option<i64>)> = voices.iter().map(|v| (v.0, v.3)).collect();
+    for (i, v) in voices.iter_mut().enumerate() {
+        let Some(g) = v.3 else { continue };
+        let next = starts[i + 1..]
+            .iter()
+            .find(|(_, h)| *h == Some(g))
+            .map(|(s, _)| *s)
+            .or_else(|| {
+                let len = wrap?;
+                starts
+                    .iter()
+                    .find(|(_, h)| *h == Some(g))
+                    .map(|(s, _)| s + len)
+            });
+        let Some(next) = next else { continue };
+        let keep = next.saturating_sub(v.0);
+        if v.1.len() > keep {
+            v.1.truncate(keep);
+            let n = fade.min(keep);
+            let l = v.1.len();
+            for (k, s) in v.1[l - n..].iter_mut().enumerate() {
+                *s *= 1.0 - (k + 1) as f32 / n as f32;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod cut_tests {
+    use super::*;
+    use crate::dsl::eval_expr_at;
+
+    #[test]
+    fn a_new_vocal_stops_the_last_one() {
+        let lib = Library::load_with_pack(
+            std::path::Path::new("/nonexistent"),
+            crate::pack::default_dir().as_deref(),
+        );
+        // a 3 s slice, retriggered every 1 s cycle: without the cut it would
+        // pile up three deep; with it, each copy stops when the next starts
+        let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt();
+        let render = |src: &str| {
+            let p = eval_expr_at(src, &lib).unwrap();
+            render_parts(&[p], 3, 1.0, &lib, true)
+        };
+        let cut = render("vox \"fdr_day_of_infamy_speech_1941:14-17\"");
+        let stacked = render("vox \"fdr_day_of_infamy_speech_1941:14-17\" # cut 0");
+        // in the third second, the stacked version has three copies playing
+        let s = 2 * 2 * 44100;
+        assert!(
+            rms(&stacked[s..s + 2 * 44100]) > 1.3 * rms(&cut[s..s + 2 * 44100]),
+            "{} vs {}",
+            rms(&stacked[s..]),
+            rms(&cut[s..])
+        );
+        // and the cut version's third second matches its first (one copy each time)
+        let first = rms(&cut[0..2 * 44100]);
+        let third = rms(&cut[s..s + 2 * 44100]);
+        assert!(
+            (first - third).abs() < 0.25 * first.max(1e-6),
+            "{first} vs {third}"
+        );
+    }
+
+    #[test]
+    fn choke_groups_table() {
+        let c = Ctrl::new();
+        let mk = |s: usize, n: usize, g: Option<i64>| (s, vec![1.0f32; n], &c, g);
+        let mut v = vec![
+            mk(0, 100, Some(1)),
+            mk(40, 100, Some(1)),
+            mk(50, 100, None),
+            mk(60, 100, Some(2)),
+            mk(90, 30, Some(1)),
+        ];
+        choke(&mut v, None);
+        assert_eq!(v[0].1.len(), 40); // stopped by the next group-1 voice
+        assert_eq!(v[1].1.len(), 50); // stopped at 90
+        assert_eq!(v[2].1.len(), 100); // no group: untouched
+        assert_eq!(v[3].1.len(), 100); // alone in group 2
+        assert_eq!(v[4].1.len(), 30); // last, no loop
+        assert_eq!(v[0].1[39], 0.0); // faded to silence at the cut
+        let mut w = vec![mk(10, 500, Some(1)), mk(200, 500, Some(1))];
+        choke(&mut w, Some(300)); // in a 300-sample loop the last stops where the first comes round (310)
+        assert_eq!(w[1].1.len(), 110);
+        let mut e: Vec<(usize, Vec<f32>, &Ctrl, Option<i64>)> = vec![];
+        choke(&mut e, Some(10));
+        let mut same = vec![mk(5, 50, Some(1)), mk(5, 50, Some(1))];
+        choke(&mut same, None);
+        assert_eq!(same[0].1.len(), 0);
+    }
+
+    #[test]
+    fn cut_groups_from_controls() {
+        let mut c = Ctrl::new();
+        assert_eq!(cut_group(&c), None);
+        c.insert("vox".into(), Val::S("x".into()));
+        assert_eq!(cut_group(&c), Some(1));
+        c.insert("cut".into(), Val::N(0.0));
+        assert_eq!(cut_group(&c), None);
+        c.insert("cut".into(), Val::N(3.0));
+        assert_eq!(cut_group(&c), Some(3));
+        c.insert("cut".into(), Val::N(f64::NAN));
+        assert_eq!(cut_group(&c), Some(1));
     }
 }
