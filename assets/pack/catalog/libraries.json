@@ -1,0 +1,38 @@
+[
+ {
+  "id": "vcsl",
+  "name": "Versilian Community Sample Library (VCSL)",
+  "by": "Versilian Studios (Sam Gossner) and contributors",
+  "license": "CC0 1.0 (public domain dedication)",
+  "status": "cc0",
+  "repo": "https://github.com/sgossner/VCSL",
+  "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+  "maps": null,
+  "note": null,
+  "dst": "instruments/grand_piano_steinway_b"
+ },
+ {
+  "id": "meadowlark_kicks",
+  "name": "Meadowlark factory library kicks",
+  "by": "Meadowlark DAW contributors",
+  "license": "CC0 1.0 (public domain dedication)",
+  "status": "cc0",
+  "repo": "https://github.com/BillyDM/meadowlark-factory-library",
+  "commit": "9e99c929508cd6c59bffd8cd953525b712bf9af1",
+  "maps": null,
+  "note": null,
+  "dst": "edm/meadowlark_kicks"
+ },
+ {
+  "id": "generated_edm",
+  "name": "Generated EDM kit (original synthesis, no samples)",
+  "by": "This asset pack (gen_edm.py)",
+  "license": "Original sounds synthesized by gen_edm.py; no third-party audio. Dedicated to the public domain under CC0 1.0.",
+  "status": "cc0",
+  "repo": null,
+  "commit": null,
+  "maps": null,
+  "note": null,
+  "dst": "edm/generated"
+ }
+]

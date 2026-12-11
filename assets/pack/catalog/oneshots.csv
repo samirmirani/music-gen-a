@@ -1,0 +1,67 @@
+file,library,category,kind,duration_s,description
+edm/generated/drums/kick_808_long.wav,generated_edm,drums,kick,2.200,"808-style long boom kick: sine swept 160 to 49 Hz, long decay"
+edm/generated/drums/kick_808_short.wav,generated_edm,drums,kick,1.000,808-style kick with a shorter decay
+edm/generated/drums/kick_909.wav,generated_edm,drums,kick,0.800,"909-style punchy kick: fast sweep 230 to 55 Hz, noise click, light drive"
+edm/generated/drums/kick_909_tuned_up.wav,generated_edm,drums,kick,0.700,909-style kick tuned higher and tighter
+edm/generated/drums/kick_house.wav,generated_edm,drums,kick,0.900,"House kick: round 180 to 50 Hz body, soft click"
+edm/generated/drums/kick_house_deep.wav,generated_edm,drums,kick,1.500,"Deep house kick: lower, longer, darker"
+edm/generated/drums/kick_techno_hard.wav,generated_edm,drums,kick,1.000,Hard techno kick: heavily driven 300 to 52 Hz sweep
+edm/generated/drums/kick_trap_punchy.wav,generated_edm,drums,kick,1.400,"Trap kick: punchy click, medium boom"
+edm/generated/drums/kick_dnb_tight.wav,generated_edm,drums,kick,0.500,"Drum and bass kick: tight, fast pitch drop, short"
+edm/generated/drums/kick_lofi_soft.wav,generated_edm,drums,kick,0.800,"Lo-fi kick: soft, lowpassed at 2.5 kHz"
+edm/generated/drums/snare_808.wav,generated_edm,drums,snare,0.500,808-style snare: 180 + 330 Hz tones and band-passed noise
+edm/generated/drums/snare_909.wav,generated_edm,drums,snare,0.600,"909-style snare: pitched tones with a drop, brighter longer noise"
+edm/generated/drums/snare_trap_snappy.wav,generated_edm,drums,snare,0.700,"Trap snare: snappy bright noise, short room"
+edm/generated/drums/snare_dnb.wav,generated_edm,drums,snare,0.400,"Drum and bass snare: tight crack, driven"
+edm/generated/drums/snare_lofi.wav,generated_edm,drums,snare,0.600,"Lo-fi snare: dark, soft, gently saturated"
+edm/generated/drums/clap_808.wav,generated_edm,drums,clap,0.500,808-style clap: four short noise bursts at 1.1 kHz and a tail
+edm/generated/drums/clap_big_layered.wav,generated_edm,drums,clap,1.200,"Big layered clap: two band layers, stereo, with room"
+edm/generated/drums/clap_tight.wav,generated_edm,drums,clap,0.250,"Tight clap: two bursts, short tail"
+edm/generated/drums/hat_closed_808.wav,generated_edm,drums,hat_closed,0.250,"808-style closed hat: six square oscillators, high-passed"
+edm/generated/drums/hat_closed_tight.wav,generated_edm,drums,hat_closed,0.150,Tight bright closed hat
+edm/generated/drums/hat_closed_soft.wav,generated_edm,drums,hat_closed,0.300,Soft darker closed hat
+edm/generated/drums/hat_open_808.wav,generated_edm,drums,hat_open,1.200,808-style open hat
+edm/generated/drums/hat_open_noisy.wav,generated_edm,drums,hat_open,1.600,"Noisier, longer open hat"
+edm/generated/drums/hat_pedal.wav,generated_edm,drums,hat_pedal,0.150,Pedal hat: short soft chick
+edm/generated/drums/ride.wav,generated_edm,drums,ride,3.000,"Ride cymbal: metal oscillators plus bell partials, long decay"
+edm/generated/drums/crash.wav,generated_edm,drums,crash,3.000,"Crash cymbal: dense metal and noise, long decay"
+edm/generated/drums/cowbell_808.wav,generated_edm,drums,cowbell,0.500,"808-style cowbell: 540 and 800 Hz squares, band-passed"
+edm/generated/drums/rim_808.wav,generated_edm,drums,rim,0.150,808-style rimshot: 1.72 kHz and 480 Hz pings with a click
+edm/generated/drums/clave_808.wav,generated_edm,drums,clave,0.200,808-style clave: 2.48 kHz ping
+edm/generated/drums/shaker_short.wav,generated_edm,drums,shaker,0.180,Short shaker: high band-passed noise swell
+edm/generated/drums/shaker_long.wav,generated_edm,drums,shaker,0.350,Longer shaker
+edm/generated/drums/tom_low_808.wav,generated_edm,drums,tom,1.200,"808-style low tom, 82 Hz"
+edm/generated/drums/tom_mid_808.wav,generated_edm,drums,tom,1.000,"808-style mid tom, 120 Hz"
+edm/generated/drums/tom_high_808.wav,generated_edm,drums,tom,0.800,"808-style high tom, 175 Hz"
+edm/generated/drums/perc_zap.wav,generated_edm,drums,perc,0.350,Electronic zap: fast sine sweep 3.3 kHz down to 120 Hz
+edm/generated/drums/perc_blip.wav,generated_edm,drums,perc,0.200,FM blip: short 1.25 kHz tone with a decaying modulator
+edm/generated/drums/perc_snap.wav,generated_edm,drums,perc,0.150,Snap: two band-passed noise bursts
+edm/generated/fx/riser_noise_2s.wav,generated_edm,fx,riser,2.000,"White-noise riser, 2 s, lowpass sweeping up 150 Hz to 14 kHz"
+edm/generated/fx/riser_noise_4s.wav,generated_edm,fx,riser,4.000,"White-noise riser, 4 s"
+edm/generated/fx/riser_noise_8s.wav,generated_edm,fx,riser,8.000,"White-noise riser, 8 s"
+edm/generated/fx/downlifter_noise_2s.wav,generated_edm,fx,downlifter,2.000,"White-noise downlifter, 2 s, lowpass sweeping down"
+edm/generated/fx/downlifter_noise_4s.wav,generated_edm,fx,downlifter,4.000,"White-noise downlifter, 4 s"
+edm/generated/fx/impact_boom.wav,generated_edm,fx,impact,3.000,Impact boom: sub pitch drop with a noise hit and a dark synthetic room
+edm/generated/fx/impact_hit.wav,generated_edm,fx,impact,3.000,"Impact hit: brighter noise hit over a short sub, bigger room"
+edm/generated/fx/sub_drop.wav,generated_edm,fx,impact,2.500,Sub drop: sine gliding 150 Hz down to 30 Hz
+edm/generated/fx/reverse_crash.wav,generated_edm,fx,reverse,3.000,"Reversed synthesized crash, swelling into the downbeat"
+edm/generated/fx/sweep_up.wav,generated_edm,fx,sweep,3.000,"Band-pass noise sweep up, 3 s whoosh"
+edm/generated/fx/sweep_down.wav,generated_edm,fx,sweep,3.000,"Band-pass noise sweep down, 3 s whoosh"
+edm/generated/fx/laser_zap.wav,generated_edm,fx,zap,0.500,Laser zap: saw diving from about 4 kHz with a fast wobble
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Deep/Kickmess Deep 1.wav,meadowlark_kicks,drums,kick,0.234,Kickmess Deep 1
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Deep/Kickmess Deep 2.wav,meadowlark_kicks,drums,kick,0.249,Kickmess Deep 2
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Deep/Kickmess Deep 3.wav,meadowlark_kicks,drums,kick,0.146,Kickmess Deep 3
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Deep/Kickmess Deep 4.wav,meadowlark_kicks,drums,kick,0.306,Kickmess Deep 4
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Deep/Kickmess Deep 5.wav,meadowlark_kicks,drums,kick,0.201,Kickmess Deep 5
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Deep/Kickmess Deep 6.wav,meadowlark_kicks,drums,kick,0.185,Kickmess Deep 6
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Deep/Kickmess Deep 7.wav,meadowlark_kicks,drums,kick,0.469,Kickmess Deep 7
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Distorted/Kickmess Distorted 1.wav,meadowlark_kicks,drums,kick,0.469,Kickmess Distorted 1
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Distorted/Kickmess Distorted 2.wav,meadowlark_kicks,drums,kick,0.469,Kickmess Distorted 2
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Distorted/Kickmess Distorted 3.wav,meadowlark_kicks,drums,kick,0.469,Kickmess Distorted 3
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Snappy/Kickmess Snappy 1.wav,meadowlark_kicks,drums,kick,0.176,Kickmess Snappy 1
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Snappy/Kickmess Snappy 2.wav,meadowlark_kicks,drums,kick,0.176,Kickmess Snappy 2
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Snappy/Kickmess Snappy 3.wav,meadowlark_kicks,drums,kick,0.188,Kickmess Snappy 3
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Snappy/Kickmess Snappy 4.wav,meadowlark_kicks,drums,kick,0.21,Kickmess Snappy 4
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Snappy/Kickmess Snappy 5.wav,meadowlark_kicks,drums,kick,0.234,Kickmess Snappy 5
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Snappy/Kickmess Snappy 6.wav,meadowlark_kicks,drums,kick,0.117,Kickmess Snappy 6
+edm/meadowlark_kicks/Drums - One Shot/Kicks/Snappy/Kickmess Snappy 7.wav,meadowlark_kicks,drums,kick,0.187,Kickmess Snappy 7

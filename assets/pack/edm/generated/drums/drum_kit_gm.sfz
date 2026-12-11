@@ -1,0 +1,22 @@
+// GM drum map for the generated drums (gen_edm.py). Original synthesis, CC0.
+<group> loop_mode=one_shot
+<region> sample=kick_house.wav lokey=35 hikey=35 pitch_keycenter=35  // Acoustic Bass Drum
+<region> sample=kick_909.wav lokey=36 hikey=36 pitch_keycenter=36  // Bass Drum 1
+<region> sample=rim_808.wav lokey=37 hikey=37 pitch_keycenter=37  // Side Stick
+<region> sample=snare_909.wav lokey=38 hikey=38 pitch_keycenter=38  // Acoustic Snare
+<region> sample=clap_808.wav lokey=39 hikey=39 pitch_keycenter=39  // Hand Clap
+<region> sample=snare_808.wav lokey=40 hikey=40 pitch_keycenter=40  // Electric Snare
+<region> sample=tom_low_808.wav lokey=41 hikey=41 pitch_keycenter=41  // Low Floor Tom
+<region> sample=hat_closed_808.wav lokey=42 hikey=42 pitch_keycenter=42 group=1  // Closed Hi-Hat
+<region> sample=tom_low_808.wav lokey=43 hikey=43 pitch_keycenter=43  // High Floor Tom
+<region> sample=hat_pedal.wav lokey=44 hikey=44 pitch_keycenter=44 group=1  // Pedal Hi-Hat
+<region> sample=tom_mid_808.wav lokey=45 hikey=45 pitch_keycenter=45  // Low Tom
+<region> sample=hat_open_808.wav lokey=46 hikey=46 pitch_keycenter=46 group=2 off_by=1  // Open Hi-Hat
+<region> sample=tom_mid_808.wav lokey=47 hikey=47 pitch_keycenter=47  // Low-Mid Tom
+<region> sample=tom_high_808.wav lokey=48 hikey=48 pitch_keycenter=48  // Hi-Mid Tom
+<region> sample=crash.wav lokey=49 hikey=49 pitch_keycenter=49  // Crash Cymbal 1
+<region> sample=tom_high_808.wav lokey=50 hikey=50 pitch_keycenter=50  // High Tom
+<region> sample=ride.wav lokey=51 hikey=51 pitch_keycenter=51  // Ride Cymbal 1
+<region> sample=cowbell_808.wav lokey=56 hikey=56 pitch_keycenter=56  // Cowbell
+<region> sample=shaker_short.wav lokey=70 hikey=70 pitch_keycenter=70  // Maracas
+<region> sample=clave_808.wav lokey=75 hikey=75 pitch_keycenter=75  // Claves

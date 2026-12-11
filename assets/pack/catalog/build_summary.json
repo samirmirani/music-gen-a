@@ -1,0 +1,39 @@
+{
+ "spoken_files": 60,
+ "spoken_left_out": [
+  "01_speeches_and_space/apollo_11_day_01_highlights_launch.flac",
+  "01_speeches_and_space/apollo_11_day_05_highlights_landing_and_first_steps.flac",
+  "01_speeches_and_space/eisenhower_farewell_address_1961_nara.wav",
+  "01_speeches_and_space/scotus_miranda_v_arizona_1966_nara_part_1.flac",
+  "01_speeches_and_space/scotus_miranda_v_arizona_1966_nara_part_2.wav",
+  "01_speeches_and_space/scotus_new_york_times_v_united_states_1971_nara_part_1.flac",
+  "01_speeches_and_space/scotus_new_york_times_v_united_states_1971_nara_part_2.flac",
+  "01_speeches_and_space/scotus_united_states_v_nixon_1974_nara_part_1.flac",
+  "01_speeches_and_space/scotus_united_states_v_nixon_1974_nara_part_2.flac",
+  "01_speeches_and_space/scotus_united_states_v_nixon_1974_nara_part_3.flac"
+ ],
+ "instruments": 11,
+ "oneshots": 66,
+ "files": 480,
+ "audio_files": 463,
+ "bytes": 634459837,
+ "problems": [],
+ "gm_unresolved": [],
+ "loops": {
+  "loop_points_added": 0,
+  "loop_without_points": 0
+ },
+ "by_category": {
+  "drum_kit": 1,
+  "electric_keys": 1,
+  "organ": 1,
+  "piano": 1,
+  "synth": 3,
+  "synth_bass": 4
+ },
+ "by_library": {
+  "vcsl": 1,
+  "meadowlark_kicks": 0,
+  "generated_edm": 10
+ }
+}

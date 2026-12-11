@@ -1,0 +1,286 @@
+{
+ "instruments": [
+  {
+   "id": "generated_edm.drum_kit_gm",
+   "name": "drum_kit_gm",
+   "library": "generated_edm",
+   "category": "drum_kit",
+   "sfz": "edm/generated/drums/drum_kit_gm.sfz",
+   "regions_json": "catalog/instruments/generated_edm.drum_kit_gm.json",
+   "key_range": [
+    35,
+    75
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 20,
+   "samples": 17,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 2.6
+  },
+  {
+   "id": "generated_edm.fm_bell_keys",
+   "name": "fm_bell_keys",
+   "library": "generated_edm",
+   "category": "electric_keys",
+   "sfz": "edm/generated/instruments/fm_bell_keys.sfz",
+   "regions_json": "catalog/instruments/generated_edm.fm_bell_keys.json",
+   "key_range": [
+    47,
+    97
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 17,
+   "samples": 17,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 12.0
+  },
+  {
+   "id": "generated_edm.organ_stab",
+   "name": "organ_stab",
+   "library": "generated_edm",
+   "category": "organ",
+   "sfz": "edm/generated/instruments/organ_stab.sfz",
+   "regions_json": "catalog/instruments/generated_edm.organ_stab.json",
+   "key_range": [
+    47,
+    85
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 13,
+   "samples": 13,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 4.6
+  },
+  {
+   "id": "vcsl.grand_piano_steinway_b",
+   "name": "Grand Piano, Steinway B",
+   "library": "vcsl",
+   "category": "piano",
+   "sfz": null,
+   "regions_json": "catalog/instruments/vcsl.grand_piano_steinway_b.json",
+   "key_range": [
+    21,
+    108
+   ],
+   "velocity_layers": 3,
+   "round_robin": 1,
+   "release_samples": true,
+   "keyswitches": [],
+   "regions": 225,
+   "samples": 225,
+   "license_status": "cc0",
+   "simplified": true,
+   "web_encoding": {
+    "codec": "opus",
+    "kbps": 128,
+    "tails_trimmed_to_s": 10.0,
+    "fade_s": 1.5,
+    "source": "full-quality originals in ~/source/pd_instrument_samples"
+   },
+   "loops": false,
+   "formats": [
+    "opus 48000 Hz 2ch"
+   ],
+   "size_mb": 20.4
+  },
+  {
+   "id": "generated_edm.pad",
+   "name": "pad",
+   "library": "generated_edm",
+   "category": "synth",
+   "sfz": "edm/generated/instruments/pad.sfz",
+   "regions_json": "catalog/instruments/generated_edm.pad.json",
+   "key_range": [
+    35,
+    85
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 17,
+   "samples": 17,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 18.0
+  },
+  {
+   "id": "generated_edm.pluck",
+   "name": "pluck",
+   "library": "generated_edm",
+   "category": "synth",
+   "sfz": "edm/generated/instruments/pluck.sfz",
+   "regions_json": "catalog/instruments/generated_edm.pluck.json",
+   "key_range": [
+    47,
+    85
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 13,
+   "samples": 13,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 4.6
+  },
+  {
+   "id": "generated_edm.supersaw_lead",
+   "name": "supersaw_lead",
+   "library": "generated_edm",
+   "category": "synth",
+   "sfz": "edm/generated/instruments/supersaw_lead.sfz",
+   "regions_json": "catalog/instruments/generated_edm.supersaw_lead.json",
+   "key_range": [
+    47,
+    85
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 13,
+   "samples": 13,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 8.0
+  },
+  {
+   "id": "generated_edm.acid_bass",
+   "name": "acid_bass",
+   "library": "generated_edm",
+   "category": "synth_bass",
+   "sfz": "edm/generated/instruments/acid_bass.sfz",
+   "regions_json": "catalog/instruments/generated_edm.acid_bass.json",
+   "key_range": [
+    23,
+    55
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 11,
+   "samples": 11,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 4.9
+  },
+  {
+   "id": "generated_edm.bass_808",
+   "name": "bass_808",
+   "library": "generated_edm",
+   "category": "synth_bass",
+   "sfz": "edm/generated/instruments/bass_808.sfz",
+   "regions_json": "catalog/instruments/generated_edm.bass_808.json",
+   "key_range": [
+    23,
+    49
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 9,
+   "samples": 9,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 5.6
+  },
+  {
+   "id": "generated_edm.reese_bass",
+   "name": "reese_bass",
+   "library": "generated_edm",
+   "category": "synth_bass",
+   "sfz": "edm/generated/instruments/reese_bass.sfz",
+   "regions_json": "catalog/instruments/generated_edm.reese_bass.json",
+   "key_range": [
+    23,
+    52
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 10,
+   "samples": 10,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 6.2
+  },
+  {
+   "id": "generated_edm.sub_bass",
+   "name": "sub_bass",
+   "library": "generated_edm",
+   "category": "synth_bass",
+   "sfz": "edm/generated/instruments/sub_bass.sfz",
+   "regions_json": "catalog/instruments/generated_edm.sub_bass.json",
+   "key_range": [
+    23,
+    49
+   ],
+   "velocity_layers": 1,
+   "round_robin": 1,
+   "release_samples": false,
+   "keyswitches": [],
+   "regions": 9,
+   "samples": 9,
+   "license_status": "cc0",
+   "simplified": false,
+   "loops": false,
+   "formats": [
+    "pcm 44100 Hz 16-bit 2ch"
+   ],
+   "size_mb": 4.8
+  }
+ ]
+}
