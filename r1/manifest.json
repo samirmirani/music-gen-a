@@ -1,0 +1,70 @@
+{
+  "about": "the main screen of the EDM generator: its layout, look and how you work in it",
+  "after": "builds the picked screen in Leptos, served by a local Rust binary that also runs the pattern engine and the MCP server (see docs/DESIGN.md)",
+  "before": null,
+  "changed": null,
+  "lean": {
+    "id": "deck",
+    "why": "You asked that exploring and song structure be easy, and for an agent to drive it; the code stays one click away in every cell."
+  },
+  "new": "A new project: the repo is a hello-world service, so there is no screen yet. Each direction is drawn as the page it would be.",
+  "options": [
+    {
+      "close_up": null,
+      "cons": [
+        "hardest start for a non-musician",
+        "song shape is a thin strip"
+      ],
+      "id": "code",
+      "in_place": {
+        "png": "code.png"
+      },
+      "pitch": "Tidal-style code is the centre: one line per part, step lights beside each. Library left, vocal knobs right, sections along the bottom.",
+      "pros": [
+        "closest to Tidal; everything visible is the DSL",
+        "fast for an agent and for you to read"
+      ],
+      "title": "Live-code console"
+    },
+    {
+      "close_up": null,
+      "cons": [
+        "library hides behind the left rail",
+        "more fiddly to build and test"
+      ],
+      "id": "timeline",
+      "in_place": {
+        "png": "timeline.png"
+      },
+      "pitch": "A song timeline: sections across, a lane per part. Pick a clip to edit its code; click transcript words to place them.",
+      "pros": [
+        "word timing is visible and draggable",
+        "familiar from any music app"
+      ],
+      "title": "Timeline arranger"
+    },
+    {
+      "close_up": null,
+      "cons": [
+        "exact word timing lives in a cell's code",
+        "less like a classic DAW"
+      ],
+      "id": "deck",
+      "in_place": {
+        "png": "deck.png"
+      },
+      "pitch": "Search vocals and MIDI as cards, drop them into a section x part grid, or ask the agent panel to do it via MCP.",
+      "pros": [
+        "easiest for a non-musician",
+        "the agent is a first-class part of the screen"
+      ],
+      "title": "Find, arrange, ask"
+    }
+  ],
+  "rev": 1,
+  "viewport": [
+    1440,
+    900
+  ],
+  "where": "the main screen: library, patterns, song sections, vocals and the agent"
+}
