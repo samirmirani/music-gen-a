@@ -1,0 +1,25 @@
+# SwarmWall config for the rust-std flavor: a std-only HTTP service on 8080.
+# Check it with `swarm check swarm.toml`.
+version = 1
+
+[ports]
+# The port the service listens on inside the sandbox; the wall can open it.
+web = 8080
+
+[commands]
+setup = "cargo fetch"
+dev = "cargo run"
+check = "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings"
+test = "cargo test"
+gate = "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test"
+warm = "cargo clippy --all-targets && cargo test --no-run"
+
+[env]
+CI = "true"
+# The toolchain the image baked; keep it equal to the Dockerfile's RUST_VERSION.
+RUSTUP_TOOLCHAIN = "1.100.0"
+
+[limits]
+cpus = 4
+memory = "8g"
+max_agents = 2
